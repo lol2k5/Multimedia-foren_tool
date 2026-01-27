@@ -1,0 +1,179 @@
+from subprocess import run
+from os import environ, path
+from traceback import print_exc
+from collections import defaultdict
+from json import loads
+from typing import Any
+
+
+def extract_mp4_metadata(file_path: str) -> defaultdict[str, defaultdict | list | str | int] | None:
+    """
+    Lọc metadata từ file mp4 ra theo container
+    
+    :param file_path: Đường dẫn đến file cần lọc
+    :type file_path: str
+    :return: metadata được phân loại dưới dạng từ điển
+    :rtype: defaultdict[str, defaultdict | list | str | int] | None
+    """
+
+    # Tìm đường đẫn đến file mp4dump.exe
+    mp4dump = environ.get("MP4DUMP_PATH", r"mp4dump_tools\bin\mp4dump.exe")
+    if not path.exists(mp4dump):
+        print("Không tìm thấy đường dẫn của mp4dump")
+        return None
+    
+    try:
+        # Thực hiện chạy câu lệnh để phân tích file qua đường dẫn được đưa:
+        # mp4dump.exe --verbosity 1 --format json "đường_dẫn_đến_file_mp4"
+        # --verbosity 1 để lọc các metadata ở mức thông tin
+        # --format json để đưa đầu ra thành json
+        command = [mp4dump, "--verbosity", "1", "--format", "json", file_path]
+        result = run(
+            command,
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            errors='replace'
+        )
+
+        if result.returncode == 0:
+            # Nếu thành công thì thực hiện format đầu ra
+            return format_mp4dump_output(result.stdout)
+        else:
+            print("Lỗi trong khi chạy tool")
+            return None
+
+    except Exception:
+        print_exc()
+        return None
+    
+
+def format_mp4dump_output(output: str) -> defaultdict[str, defaultdict | list | str | int] | None:
+    """
+    Format đầu ra thành dạng từ điển
+    
+    :param output: metadata ở dạng json
+    :type output: str
+    :return: metadata được phân loại thành từ điển
+    :rtype: defaultdict[str, defaultdict | list | str | int] | None
+    """
+
+    try:
+        # Khai báo biến chứa kết quả trả về, chuyển xâu về dạng list gồm các container
+        metadata = defaultdict(defaultdict)
+        dict_output: list[dict[str, list | str | int]] = loads(output, object_pairs_hook=dupplicate_handling)
+        # Hàm loads của json khi phân tích 1 dict mà có các key trùng nhau thì có xu hướng
+        # chỉ lấy giá trị cuối cùng được ghi, xử dụng hook để tránh việc mất dữ liệu lúc format
+
+        for container in dict_output:
+            # Ở mỗi container, ta lọc lấy tên ra
+            name = container.get("name")        
+            container.pop("name")
+
+            # Nếu có container con thì thực hiện xử lý riêng
+            if "children" in container:
+                for sub_container in container.get("children"):
+                    sub_name = sub_container.get("name")
+                    metadata[name][sub_name] = children_handling(sub_container)
+
+                # Sau khi giải quyết container con xong, loại nó khỏi danh sách
+                container.pop("children")
+
+            # Với các cặp giá trị còn lại, thực hiện gán lại vào biến đầu ra
+            for key, value in container.items():
+                metadata[name][key] = value
+
+        return metadata    
+    except:
+        print_exc()
+        return None
+    
+
+def dupplicate_handling(list_of_tuple: list[tuple[str, Any]]) -> dict[str, list]:
+    """
+    Giải quyết vấn đề trùng nhiều key với nhau.
+
+    *Khi hàm loads xử lý 1 dict bằng cách trước tiên chuyển dict đó
+    thành list gồm các tuple 2 phần tử, là khóa và giá trị, sau đó
+    mới duyệt qua list này và thực hiện gán khóa với giá trị, dẫn đến
+    nếu gặp các khóa trùng nhau thì chỉ có giá trị cuối cùng được lưu.
+    
+    => Nếu trùng khóa thì đưa hết các giá trị vào thành 1 list, tránh
+    mất metadata.
+    
+    :param list_of_tuple: Dạng tiền xử lý trước khi hàm loads thực hiện gán lại 
+    :type list_of_tuple: list[tuple[str, Any]]
+    :return: Dict với đầy đủ thông tin
+    :rtype: dict[str, list]
+    """
+
+    # Dict đầu ra
+    container: dict[list] = dict()
+
+    # Với mỗi cặp khóa và giá trị, thực hiện gán vào các list chứa giá trị
+    # tương ứng với các khóa
+    for key_value in list_of_tuple:
+        if key_value[0] not in container:
+            container[key_value[0]] = [key_value[1]]
+        else:
+            container.get(key_value[0]).append(key_value[1])
+
+    # Với các list chỉ có 1 phần tử, gán lại giá trị cho khóa đó
+    for key in container:
+        if len(container.get(key)) == 1:
+            container[key] = container.get(key)[0]
+
+    return container
+
+
+def children_handling(children: dict[str, str | dict]) -> defaultdict[str, str | defaultdict] | None:
+    """
+    Xử lý trường hợp có container con trong 1 container khác
+    
+    :param children: container con
+    :type children: dict[str, str | dict]
+    :return: container con sau khi được xử lý
+    :rtype: defaultdict[str, str | defaultdict] | None
+    """
+
+    try:
+        # Khai báo biến chứa đầu ra và loại tên ra khỏi dict 
+        ans = defaultdict(defaultdict)
+        children.pop("name")
+
+        # Nếu vẫn còn con thì thực hiện gọi đệ quy để lọc con
+        if "children" in children:
+            for sub_children in children.get("children"):
+                sub_name = sub_children.get("name")
+                ans[sub_name] = children_handling(sub_children)
+
+            # Thực hiện xong thì lọc con ra
+            children.pop("children")
+
+        # Các cặp giá trị còn lại thì xử lý như hàm format
+        for key, value in children.items():
+            ans[key] = value
+
+        return ans
+    
+    except:
+        print_exc()
+        return None
+
+
+def print_metadata(metadata: defaultdict[Any], depth: int = 0) -> None:
+    """
+    In metadata ra dạng dễ đọc hơi (1 chút)
+    
+    :param metadata: metadata lọc được qua hàm extract_mp4_metadata
+    :type metadata: defaultdict[Any]
+    :param depth: thụt lề bao nhiêu
+    :type depth: int
+    """
+
+    for key in metadata:
+        if isinstance(metadata[key], defaultdict):
+            print(f"{" " * 2 * depth}[{key}]:")
+            print_metadata(metadata[key], depth + 1)
+        else:
+            print(f"{" " * 2 * depth}{key}: {metadata[key]}")
