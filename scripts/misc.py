@@ -8,7 +8,7 @@ from typing import Any
 
 def extract_mp4_metadata(file_path: str) -> defaultdict[str, defaultdict | list | str | int] | None:
     """
-    Lọc metadata từ file mp4 ra theo container
+    Lọc metadata từ file mp4 ra theo box
     
     :param file_path: Đường dẫn đến file cần lọc
     :type file_path: str
@@ -59,28 +59,28 @@ def format_mp4dump_output(output: str) -> defaultdict[str, defaultdict | list | 
     """
 
     try:
-        # Khai báo biến chứa kết quả trả về, chuyển xâu về dạng list gồm các container
+        # Khai báo biến chứa kết quả trả về, chuyển xâu về dạng list gồm các box
         metadata = defaultdict(defaultdict)
         dict_output: list[dict[str, list | str | int]] = loads(output, object_pairs_hook=dupplicate_handling)
         # Hàm loads của json khi phân tích 1 dict mà có các key trùng nhau thì có xu hướng
         # chỉ lấy giá trị cuối cùng được ghi, xử dụng hook để tránh việc mất dữ liệu lúc format
 
-        for container in dict_output:
-            # Ở mỗi container, ta lọc lấy tên ra
-            name = container.get("name")        
-            container.pop("name")
+        for box in dict_output:
+            # Ở mỗi box, ta lọc lấy tên ra
+            name = box.get("name")        
+            box.pop("name")
 
-            # Nếu có container con thì thực hiện xử lý riêng
-            if "children" in container:
-                for sub_container in container.get("children"):
-                    sub_name = sub_container.get("name")
-                    metadata[name][sub_name] = children_handling(sub_container)
+            # Nếu có box con thì thực hiện xử lý riêng
+            if "children" in box:
+                for sub_box in box.get("children"):
+                    sub_name = sub_box.get("name")
+                    metadata[name][sub_name] = children_handling(sub_box)
 
-                # Sau khi giải quyết container con xong, loại nó khỏi danh sách
-                container.pop("children")
+                # Sau khi giải quyết box con xong, loại nó khỏi danh sách
+                box.pop("children")
 
             # Với các cặp giá trị còn lại, thực hiện gán lại vào biến đầu ra
-            for key, value in container.items():
+            for key, value in box.items():
                 metadata[name][key] = value
 
         return metadata    
@@ -108,31 +108,31 @@ def dupplicate_handling(list_of_tuple: list[tuple[str, Any]]) -> dict[str, list]
     """
 
     # Dict đầu ra
-    container: dict[list] = dict()
+    box: dict[list] = dict()
 
     # Với mỗi cặp khóa và giá trị, thực hiện gán vào các list chứa giá trị
     # tương ứng với các khóa
     for key_value in list_of_tuple:
-        if key_value[0] not in container:
-            container[key_value[0]] = [key_value[1]]
+        if key_value[0] not in box:
+            box[key_value[0]] = [key_value[1]]
         else:
-            container.get(key_value[0]).append(key_value[1])
+            box.get(key_value[0]).append(key_value[1])
 
     # Với các list chỉ có 1 phần tử, gán lại giá trị cho khóa đó
-    for key in container:
-        if len(container.get(key)) == 1:
-            container[key] = container.get(key)[0]
+    for key in box:
+        if len(box.get(key)) == 1:
+            box[key] = box.get(key)[0]
 
-    return container
+    return box
 
 
 def children_handling(children: dict[str, str | dict]) -> defaultdict[str, str | defaultdict] | None:
     """
-    Xử lý trường hợp có container con trong 1 container khác
+    Xử lý trường hợp có box con trong 1 box khác
     
-    :param children: container con
+    :param children: box con
     :type children: dict[str, str | dict]
-    :return: container con sau khi được xử lý
+    :return: box con sau khi được xử lý
     :rtype: defaultdict[str, str | defaultdict] | None
     """
 
