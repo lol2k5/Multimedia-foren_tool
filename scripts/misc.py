@@ -12,7 +12,7 @@ def extract_mp4_metadata(file_path: str) -> defaultdict[str, defaultdict | list 
     
     :param file_path: Đường dẫn đến file cần lọc
     :type file_path: str
-    :return: metadata được phân loại dưới dạng từ điển
+    :return: Metadata được phân loại dưới dạng từ điển
     :rtype: defaultdict[str, defaultdict | list | str | int] | None
     """
 
@@ -52,9 +52,9 @@ def format_mp4dump_output(output: str) -> defaultdict[str, defaultdict | list | 
     """
     Format đầu ra thành dạng từ điển
     
-    :param output: metadata ở dạng json
+    :param output: Metadata ở dạng json
     :type output: str
-    :return: metadata được phân loại thành từ điển
+    :return: Metadata được phân loại thành từ điển
     :rtype: defaultdict[str, defaultdict | list | str | int] | None
     """
 
@@ -69,27 +69,42 @@ def format_mp4dump_output(output: str) -> defaultdict[str, defaultdict | list | 
             # Ở mỗi box, ta lọc lấy tên ra
             name = box.get("name")        
             box.pop("name")
+
+            # Khởi tạo 1 biến tạm để trỏ vào box cần cập nhật
             curent_box = None
 
+            # Kiểm tra xem đã có tên box ở trong chưa
+            # Nếu chưa thì trỏ trực tiếp vào tên box
             if name not in metadata:
                 curent_box = metadata[name]
+            
+            # Nếu có rồi thì xử lý khác
             else:
+                # Đưa phần từ điển chứa thông tin thành list các box 
+                # cùng tên trên cùng 1 cấp
                 if not isinstance(metadata[name], list):
                     metadata[name] = [metadata[name]]
+                
+                # Khởi tạo box mới để chứa thông tin và thêm nó vào list
                 another_box = defaultdict(defaultdict)
                 metadata[name].append(another_box)
+
+                # Trỏ biến tạm này vào box cần thêm thông tin
                 curent_box = another_box
 
+            # Bắt đầu đưa thông tin vào box được trỏ vào
             for key, value in box.items():
                 if key != "children":
                     curent_box[key] = value
 
+            # Nếu có box con thì cho xử lý riêng
             if "children" in box:
                 for sub_box in box.get("children"):
                     sub_name = sub_box.get("name")
                     children_handling(sub_box, sub_name, curent_box)
 
-        return metadata    
+        return metadata
+    
     except:
         print_exc()
         return None
@@ -132,14 +147,16 @@ def dupplicate_handling(list_of_tuple: list[tuple[str, Any]]) -> dict[str, list]
     return box
 
 
-def children_handling(children: dict[str, str | dict], name: str, parent: defaultdict[Any]) -> None:
+def children_handling(children: dict[str, str | dict], name: str, parent: defaultdict[str, defaultdict | list | str | int]) -> None:
     """
     Xử lý trường hợp có box con trong 1 box khác
     
-    :param children: box con
+    :param children: Box con
     :type children: dict[str, str | dict]
-    :return: box con sau khi được xử lý
-    :rtype: defaultdict[str, str | defaultdict] | None
+    :param name: Tên để gán cho box con
+    :type name: str
+    :param parent: Box cha 
+    :type parent: defaultdict[str, defaultdict | list | str | int]
     """
 
     try:
@@ -200,16 +217,23 @@ def print_metadata_box(metadata: defaultdict[Any], depth: int = 0) -> None:
     :param depth: thụt lề bao nhiêu
     :type depth: int
     """
-    
-    prefix = " " * 4 * depth  # Tạo thụt đầu dòng
+
+    # Tạo thụt đầu dòng
+    prefix = " " * 4 * depth  
 
     for key, value in metadata.items():
+        # Kiểm tra kiểu dữ liệu
+        # Nếu là list thì in theo dạng [tên_box] #số_thứ_tự
         if isinstance(value, list):
             for i, item in enumerate(value):
                 print(f"{prefix}[{key}] #{i + 1}")
-                if isinstance(item, (dict, defaultdict)):
+                
+                # Nếu còn box khác thì thực hiện gọi đệ quy
+                # Dùng if để tránh gọi đệ quy quá nhiều lần
+                if isinstance(item, defaultdict):
                     print_metadata_box(item, depth + 1)
 
+        # Nếu là defaultdict thì thực hiện in và gọi đệ quy như bình thường
         elif isinstance(value, defaultdict):
             print(f"{prefix}[{key}]")
             print_metadata_box(value, depth + 1)
