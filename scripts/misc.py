@@ -27,7 +27,7 @@ def extract_mp4_metadata(file_path: str) -> defaultdict[str, defaultdict | list 
         # mp4dump.exe --verbosity 1 --format json "đường_dẫn_đến_file_mp4"
         # --verbosity 1 để lọc các metadata ở mức thông tin
         # --format json để đưa đầu ra thành json
-        command = [mp4dump, "--verbosity", "3", "--format", "json", file_path]
+        command = [mp4dump, "--verbosity", "1", "--format", "json", file_path]
         result = run(
             command,
             capture_output=True,
@@ -69,19 +69,25 @@ def format_mp4dump_output(output: str) -> defaultdict[str, defaultdict | list | 
             # Ở mỗi box, ta lọc lấy tên ra
             name = box.get("name")        
             box.pop("name")
+            curent_box = None
 
-            # Nếu có box con thì thực hiện xử lý riêng
+            if name not in metadata:
+                curent_box = metadata[name]
+            else:
+                if not isinstance(metadata[name], list):
+                    metadata[name] = [metadata[name]]
+                another_box = defaultdict(defaultdict)
+                metadata[name].append(another_box)
+                curent_box = another_box
+
+            for key, value in box.items():
+                if key != "children":
+                    curent_box[key] = value
+
             if "children" in box:
                 for sub_box in box.get("children"):
                     sub_name = sub_box.get("name")
-                    metadata[name][sub_name] = children_handling(sub_box)
-
-                # Sau khi giải quyết box con xong, loại nó khỏi danh sách
-                box.pop("children")
-
-            # Với các cặp giá trị còn lại, thực hiện gán lại vào biến đầu ra
-            for key, value in box.items():
-                metadata[name][key] = value
+                    children_handling(sub_box, sub_name, curent_box)
 
         return metadata    
     except:
@@ -126,7 +132,7 @@ def dupplicate_handling(list_of_tuple: list[tuple[str, Any]]) -> dict[str, list]
     return box
 
 
-def children_handling(children: dict[str, str | dict]) -> defaultdict[str, str | defaultdict] | None:
+def children_handling(children: dict[str, str | dict], name: str, parent: defaultdict[Any]) -> None:
     """
     Xử lý trường hợp có box con trong 1 box khác
     
@@ -138,27 +144,31 @@ def children_handling(children: dict[str, str | dict]) -> defaultdict[str, str |
 
     try:
         # Khai báo biến chứa đầu ra và loại tên ra khỏi dict 
-        ans = defaultdict(defaultdict)
         children.pop("name")
+        current_box = None
 
-        # Nếu vẫn còn con thì thực hiện gọi đệ quy để lọc con
+        if name not in parent:
+            parent[name] = defaultdict(defaultdict)
+            current_box = parent[name]
+        else:
+            if not isinstance(parent[name], list):
+                parent[name] = [parent[name]]
+            another_box = defaultdict(defaultdict)
+            parent[name].append(another_box)
+            current_box = another_box
+
+        for key, value in children.items():
+            if key != "children":
+                current_box[key] = value
+
         if "children" in children:
             for sub_children in children.get("children"):
                 sub_name = sub_children.get("name")
-                ans[sub_name] = children_handling(sub_children)
+                children_handling(sub_children, sub_name, current_box)
 
-            # Thực hiện xong thì lọc con ra
-            children.pop("children")
-
-        # Các cặp giá trị còn lại thì xử lý như hàm format
-        for key, value in children.items():
-            ans[key] = value
-
-        return ans
     
     except:
         print_exc()
-        return None
 
 
 def print_metadata(metadata: defaultdict[Any], depth: int = 0) -> None:
@@ -190,8 +200,16 @@ def print_metadata_box(metadata: defaultdict[Any], depth: int = 0) -> None:
     :param depth: thụt lề bao nhiêu
     :type depth: int
     """
+    
+    prefix = " " * 4 * depth  # Tạo thụt đầu dòng
 
-    for key in metadata:
-        if isinstance(metadata[key], defaultdict):
-            print(f"{" " * 4 * depth}[{key}]")
-            print_metadata_box(metadata[key], depth + 1)
+    for key, value in metadata.items():
+        if isinstance(value, list):
+            for i, item in enumerate(value):
+                print(f"{prefix}[{key}] #{i + 1}")
+                if isinstance(item, (dict, defaultdict)):
+                    print_metadata_box(item, depth + 1)
+
+        elif isinstance(value, defaultdict):
+            print(f"{prefix}[{key}]")
+            print_metadata_box(value, depth + 1)
