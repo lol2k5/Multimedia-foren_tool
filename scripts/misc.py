@@ -2,7 +2,7 @@ from subprocess import run
 from os import environ, path
 from traceback import print_exc
 from collections import defaultdict
-from json import loads
+from json import loads, dumps
 from typing import Any
 
 
@@ -27,7 +27,7 @@ def extract_mp4_metadata(file_path: str) -> defaultdict[str, defaultdict | list 
         # mp4dump.exe --verbosity 1 --format json "đường_dẫn_đến_file_mp4"
         # --verbosity 1 để lọc các metadata ở mức thông tin
         # --format json để đưa đầu ra thành json
-        command = [mp4dump, "--verbosity", "1", "--format", "json", file_path]
+        command = [mp4dump, "--verbosity", "3", "--format", "json", file_path]
         result = run(
             command,
             capture_output=True,
@@ -163,7 +163,27 @@ def children_handling(children: dict[str, str | dict]) -> defaultdict[str, str |
 
 def print_metadata(metadata: defaultdict[Any], depth: int = 0) -> None:
     """
-    In metadata ra dạng dễ đọc hơi (1 chút)
+    In metadata ra dạng dễ đọc hơi (1 chút), nói chung là quay về dạng json
+    
+    :param metadata: metadata lọc được qua hàm extract_mp4_metadata
+    :type metadata: defaultdict[Any]
+    :param depth: thụt lề bao nhiêu
+    :type depth: int
+    """
+
+    # for key in metadata:
+    #     if isinstance(metadata[key], defaultdict):
+    #         print(f"{" " * 2 * depth}[{key}]:")
+    #         print_metadata(metadata[key], depth + 1)
+    #     else:
+    #         print(f"{" " * 2 * depth}{key}: {metadata[key]}")
+
+    print(dumps(metadata, indent=4, default=str, ensure_ascii=False))
+
+
+def print_metadata_box(metadata: defaultdict[Any], depth: int = 0) -> None:
+    """
+    Liệt kê các box tìm thấy được
     
     :param metadata: metadata lọc được qua hàm extract_mp4_metadata
     :type metadata: defaultdict[Any]
@@ -173,7 +193,5 @@ def print_metadata(metadata: defaultdict[Any], depth: int = 0) -> None:
 
     for key in metadata:
         if isinstance(metadata[key], defaultdict):
-            print(f"{" " * 2 * depth}[{key}]:")
-            print_metadata(metadata[key], depth + 1)
-        else:
-            print(f"{" " * 2 * depth}{key}: {metadata[key]}")
+            print(f"{" " * 4 * depth}[{key}]")
+            print_metadata_box(metadata[key], depth + 1)
