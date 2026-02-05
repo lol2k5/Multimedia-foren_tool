@@ -4,6 +4,8 @@ from traceback import print_exc
 from collections import defaultdict
 from json import loads, dumps
 from typing import Any
+from struct import unpack
+from datetime import datetime
 
 
 def extract_mp4_metadata(file_path: str) -> defaultdict[str, defaultdict | list | str | int] | None:
@@ -27,7 +29,7 @@ def extract_mp4_metadata(file_path: str) -> defaultdict[str, defaultdict | list 
         # mp4dump.exe --verbosity 1 --format json "đường_dẫn_đến_file_mp4"
         # --verbosity 1 để lọc các metadata ở mức thông tin
         # --format json để đưa đầu ra thành json
-        command = [mp4dump, "--verbosity", "1", "--format", "json", file_path]
+        command = [mp4dump, "--verbosity", "4", "--format", "json", file_path]
         result = run(
             command,
             capture_output=True,
@@ -38,7 +40,9 @@ def extract_mp4_metadata(file_path: str) -> defaultdict[str, defaultdict | list 
 
         if result.returncode == 0:
             # Nếu thành công thì thực hiện format đầu ra
-            return format_mp4dump_output(result.stdout)
+            metadata = format_mp4dump_output(result.stdout)
+            parse_missing_time_header(metadata, file_path)
+            return metadata
         else:
             print("Lỗi trong khi chạy tool")
             return None
@@ -188,14 +192,101 @@ def children_handling(children: dict[str, str | dict], name: str, parent: defaul
         print_exc()
 
 
-def print_metadata(metadata: defaultdict[Any], depth: int = 0) -> None:
+def parse_missing_time_header(metadata: defaultdict[str, defaultdict | list | str | int], file_path: str) -> None:
+    """
+    Mp4dump không thực hiện lấy creation time và modification time nên phải lấy thủ công và bổ xung
+    *Hiện tại mới lấy trường đó trong box mvhd để thử nghiệm
+
+    :param metadata: Đầu ra sau xử lý của mp4dump
+    :type metadata: defaultdict[str, defaultdict | list | str | int]
+    :param file_path: Đường dẫn file
+    :type file_path: str
+    """
+
+    CHUNK_SIZE = 65536
+
+    try:
+        # Tất nhiên, duyệt file chứ còn gì nữa...
+        with open(file_path, "rb") as f:
+            data_chunk = f.read(CHUNK_SIZE)
+            pos = data_chunk.find(b'mvhd')
+            size = unpack('>I', data_chunk[pos - 4:pos])[0]
+
+            f.seek(pos - 4)
+            data = f.read(size - 4)
+            assign_time_to_metadata(metadata["moov"]["mvhd"], data)
+            
+    except Exception:
+        print_exc()
+
+
+def assign_time_to_metadata(box:  defaultdict[Any], data: bytes) -> None:
+    """
+    Thực hiện gán trường từ dữ liệu lấy được
+    
+    :param box: Box tương ứng với phần dữ liệu
+    :type box: defaultdict[Any]
+    :param data: Phần dữ liệu của box đó
+    :type data: bytes
+    """
+
+    try:
+        # Cấu trúc version 1: [Size 4][Type 4][Ver 1][Flag 3][Create 4][Mod 4]...
+        # Cấu trúc version 2: [Size 4][Type 4][Ver 1][Flag 3][Create 8][Mod 8]...
+        # pos là vị trí đầu tiêm của type
+        # Version nằm ở vị trí 8
+        # Creation Time nằm ở 12
+        version = data[8]
+        c_time, m_time = 0, 0
+
+        # 32-bit
+        if version == 0:
+            # Lấy 8 byte (4 byte create + 4 byte mod) rồi thực hiện gán
+            # Offset bắt đầu từ 12
+            times = data[12:20]
+            c_time, m_time = unpack('>II', times)
+                
+        # 64-bit
+        elif version == 1:
+            # Lấy 16 byte
+            times = data[12:28]
+            c_time, m_time = unpack('>QQ', times)
+                
+        # Có hay không có thì cũng gán vào, bằng 0 thì chứng tỏ lỗi
+        box["creation_time"] = convert_mp4_time(c_time) if c_time > 0 else 0 
+        box["modification_time"] = convert_mp4_time(m_time) if c_time > 0 else 0
+    
+    except:
+        print_exc()
+
+
+def convert_mp4_time(time: int) -> datetime:
+    """
+    Chuyển đổi thời gian từ số sang xâu
+    
+    :param time: Description
+    :type time: int
+    :return: Description
+    :rtype: datetime
+    """
+    try:
+        time_gap = 2082844800
+        # Convert sang ngày tháng (Epoch 1904)
+        # Chênh lệch 1904 - 1970 là 2082844800 giây
+        time = time - time_gap
+
+        # Do datetime là quy chuẩn từ năm 1970
+        return datetime.fromtimestamp(time)
+    except Exception:
+        print_exc
+
+
+def print_metadata(metadata: defaultdict[Any]) -> None:
     """
     In metadata ra dạng dễ đọc hơi (1 chút), nói chung là quay về dạng json
     
     :param metadata: metadata lọc được qua hàm extract_mp4_metadata
     :type metadata: defaultdict[Any]
-    :param depth: thụt lề bao nhiêu
-    :type depth: int
     """
 
     # for key in metadata:
@@ -226,11 +317,9 @@ def print_metadata_box(metadata: defaultdict[Any], depth: int = 0) -> None:
         # Nếu là list thì in theo dạng [tên_box] #số_thứ_tự
         if isinstance(value, list):
             for i, item in enumerate(value):
-                print(f"{prefix}[{key}] #{i + 1}")
-                
-                # Nếu còn box khác thì thực hiện gọi đệ quy
-                # Dùng if để tránh gọi đệ quy quá nhiều lần
-                if isinstance(item, defaultdict):
+                # Nếu nó là 1 box thì thực hiện in thông tin
+                if isinstance(item, (defaultdict, list)):
+                    print(f"{prefix}[{key}] #{i + 1}")
                     print_metadata_box(item, depth + 1)
 
         # Nếu là defaultdict thì thực hiện in và gọi đệ quy như bình thường
