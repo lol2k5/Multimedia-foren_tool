@@ -3,7 +3,7 @@ from os import environ, path
 from traceback import print_exc
 from collections import defaultdict
 from json import loads, dumps
-from typing import Any
+from typing import Any, BinaryIO
 from struct import unpack
 from datetime import datetime
 
@@ -41,6 +41,7 @@ def extract_mp4_metadata(file_path: str) -> defaultdict[str, defaultdict | list 
         if result.returncode == 0:
             # Nếu thành công thì thực hiện format đầu ra
             metadata = format_mp4dump_output(result.stdout)
+            # Và bổ xung header bị thiếu
             parse_missing_time_header(metadata, file_path)
             return metadata
         else:
@@ -205,86 +206,86 @@ def parse_missing_time_header(metadata: defaultdict[str, defaultdict | list | st
 
     # Khai báo số lượng byte sẽ lấy trên 1 lần tìm
     CHUNK_SIZE = 65536
-
+    # Số lượng box trak trong file
+    TRAK_COUNT = len(metadata["moov"]["trak"])
+    
     try:
+        # Khai báo các biến như vị trí đang xét hiện tại
         offset = 0
+        # Biến đếm để kiểm tra là box thứ bao nhiêu
         tkhd_index = 0
         mdhd_index = 0
+        
         with open(file_path, "rb") as f:
+            # Thực hiện duyệt file
             while True:
                 f.seek(offset)
                 chunk_data = f.read(CHUNK_SIZE)
 
+                # Cho đến khi không còn gì để đọc
                 if not chunk_data:
                     break
                 
+                # Nếu tìm thấy box mvhd
                 mvhd_pos = chunk_data.find(b"mvhd")
                 if mvhd_pos != -1:
-                    if mvhd_pos < 4:
-                        offset -= 4
-                        f.seek(offset)
-                        chunk_data = f.read(CHUNK_SIZE)
-                    size = unpack('>I', chunk_data[mvhd_pos - 4:mvhd_pos])[0]
-                    f.seek(offset + mvhd_pos - 4)
-                    data = f.read(size)
-                    assign_time_to_metadata(metadata["moov"]["mvhd"], data)
+                    # Thực hiện trích xuất dữ liệu thô
+                    raw_data = extract_raw_data_from_a_box(f, offset, mvhd_pos)
+                    # Và thực hiện gán header mà mp4dump không trả về
+                    assign_time_to_metadata(metadata["moov"]["mvhd"], raw_data)
 
+                # Số lượng box tkhd bằng với trak (thường là 2)
+                # Nên sử dụng vòng lặp để đi tìm
                 from_which_byte_pos = 0
                 while True:
+                    # Thực hiện như với box mvhd
                     tkhd_pos = chunk_data.find(b"tkhd", from_which_byte_pos)
-                    if tkhd_pos != -1 and tkhd_index < 2:
-                        print(tkhd_pos)
-                        if tkhd_pos < 4:
-                            offset -= 4
-                            f.seek(offset)
-                            chunk_data = f.read(CHUNK_SIZE)
-                        size = unpack('>I', chunk_data[tkhd_pos - 4:tkhd_pos])[0]
-                        f.seek(offset + tkhd_pos - 4)
-                        data = f.read(size)
-                        assign_time_to_metadata(metadata["moov"]["trak"][tkhd_index]["tkhd"], data)
+
+                    # Tìm được và số lượng tìm thấy chưa quá số lượng box trak
+                    if tkhd_pos != -1 and tkhd_index < TRAK_COUNT:
+                        raw_data = extract_raw_data_from_a_box(f, offset, tkhd_pos)
+                        assign_time_to_metadata(metadata["moov"]["trak"][tkhd_index]["tkhd"], raw_data)
+                        
+                        # Sau khi thực hiện xong thì tiếp tục tìm
                         from_which_byte_pos += (tkhd_pos + 4)
                         tkhd_index += 1
                     else:
                         break
 
+                # Xử lý tương tụ box tkhd
                 from_which_byte_pos = 0
                 while True:
                     mdhd_pos = chunk_data.find(b"mdhd", from_which_byte_pos)
-                    if mdhd_pos != -1 and mdhd_index < 2:
-                        print(mdhd_pos)
-                        if mdhd_pos < 4:
-                            offset -= 4
-                            f.seek(offset)
-                            chunk_data = f.read(CHUNK_SIZE)
-                        size = unpack('>I', chunk_data[mdhd_pos - 4:mdhd_pos])[0]
-                        f.seek(offset + mdhd_pos - 4)
-                        data = f.read(size)
-                        assign_time_to_metadata(metadata["moov"]["trak"][mdhd_index]["mdia"]["mdhd"], data)
+                    if mdhd_pos != -1 and mdhd_index < TRAK_COUNT:
+                        raw_data = extract_raw_data_from_a_box(f, offset, mdhd_pos)
+                        assign_time_to_metadata(metadata["moov"]["trak"][mdhd_index]["mdia"]["mdhd"], raw_data)
                         from_which_byte_pos += (mdhd_pos + 4)
                         mdhd_index += 1
                     else:
                         break
 
+                # Sau khi quét xong chunk này thì chuyển sang chunk khác
                 offset += CHUNK_SIZE
             
     except Exception:
         print_exc()
 
 
-def assign_time_to_metadata(box:  defaultdict[Any], data: bytes) -> None:
+def assign_time_to_metadata(box: defaultdict[Any], data: bytes) -> None:
     """
     Thực hiện gán trường từ dữ liệu lấy được
     
     :param box: Box tương ứng với phần dữ liệu
     :type box: defaultdict[Any]
-    :param data: Phần dữ liệu của box đó
+    :param data: Phần dữ liệu chay của box đó
     :type data: bytes
     """
 
     try:
-        # Cấu trúc version 1: [Size 4][Type 4][Ver 1][Flag 3][Create 4][Mod 4]...
-        # Cấu trúc version 2: [Size 4][Type 4][Ver 1][Flag 3][Create 8][Mod 8]...
-        # pos là vị trí đầu tiêm của type
+        # Cấu trúc của 1 box
+        # version 1: [Size 4][Type 4][Ver 1][Flag 3][Create 4][Mod 4]...
+        # version 2: [Size 4][Type 4][Ver 1][Flag 3][Create 8][Mod 8]...
+        # pos là vị trí đầu tiên của type
         # Version nằm ở vị trí 8
         # Creation Time nằm ở 12
         version = data[8]
@@ -306,12 +307,46 @@ def assign_time_to_metadata(box:  defaultdict[Any], data: bytes) -> None:
         # Có hay không có thì cũng gán vào, bằng 0 thì chứng tỏ lỗi
         box["creation_time"] = convert_mp4_time(c_time) if c_time > 0 else 0 
         box["modification_time"] = convert_mp4_time(m_time) if c_time > 0 else 0
-    
+
     except:
         print_exc()
 
 
-def convert_mp4_time(time: int) -> datetime:
+def extract_raw_data_from_a_box(file: BinaryIO, offset: int, pos: int) -> bytes | None:
+    """
+    Trích xuất toàn bộ dữ liệu thô của box đó
+    
+    :param file: Con trỏ vào file mp4 đang xét
+    :type file: BinaryIO
+    :param offset: Vị trí byte đầu tiên của chunk
+    :type offset: int
+    :param pos: Vị trí tên của box trên chunk đang xét
+    :type pos: int
+    :return: Dữ liệu thô nếu lấy được
+    :rtype: bytes | None
+    """
+
+    try:
+        # Lấy vị trí bắt đầu của box đó
+        start_of_the_box = offset + pos -4
+
+        # Di chuyển con trỏ đến đó và đọc 4 byte đầu, tức là độ lớn của box
+        file.seek(start_of_the_box)
+        size_in_hex = file.read(4)
+
+        # Đổi dữ liệu thô thành số lượng
+        size = unpack('>I', size_in_hex)[0]
+
+        # Di chuyển con trỏ đến vị trí đầu và thực hiện trích xuất toàn bộ dữ liệu thô
+        file.seek(start_of_the_box)
+        return file.read(size)
+    
+    except Exception:
+        print_exc()
+        return None
+
+
+def convert_mp4_time(time: int) -> datetime | int:
     """
     Chuyển đổi thời gian từ số sang xâu
     
@@ -320,6 +355,7 @@ def convert_mp4_time(time: int) -> datetime:
     :return: Description
     :rtype: datetime
     """
+
     try:
         time_gap = 2082844800
         # Convert sang ngày tháng (Epoch 1904)
@@ -328,8 +364,10 @@ def convert_mp4_time(time: int) -> datetime:
 
         # Do datetime là quy chuẩn từ năm 1970
         return datetime.fromtimestamp(time)
+    
     except Exception:
-        print_exc
+        print_exc()
+        return 0
 
 
 def print_metadata(metadata: defaultdict[Any]) -> None:
@@ -339,13 +377,6 @@ def print_metadata(metadata: defaultdict[Any]) -> None:
     :param metadata: metadata lọc được qua hàm extract_mp4_metadata
     :type metadata: defaultdict[Any]
     """
-
-    # for key in metadata:
-    #     if isinstance(metadata[key], defaultdict):
-    #         print(f"{" " * 2 * depth}[{key}]:")
-    #         print_metadata(metadata[key], depth + 1)
-    #     else:
-    #         print(f"{" " * 2 * depth}{key}: {metadata[key]}")
 
     print(dumps(metadata, indent=4, default=str, ensure_ascii=False))
 
