@@ -195,7 +195,7 @@ def children_handling(children: dict[str, str | dict], name: str, parent: defaul
 def parse_missing_time_header(metadata: defaultdict[str, defaultdict | list | str | int], file_path: str) -> None:
     """
     Mp4dump không thực hiện lấy creation time và modification time nên phải lấy thủ công và bổ xung
-    *Hiện tại mới lấy trường đó trong box mvhd để thử nghiệm
+    *Lấy được từ mvhd, tkhd, mdhd
 
     :param metadata: Đầu ra sau xử lý của mp4dump
     :type metadata: defaultdict[str, defaultdict | list | str | int]
@@ -203,18 +203,69 @@ def parse_missing_time_header(metadata: defaultdict[str, defaultdict | list | st
     :type file_path: str
     """
 
+    # Khai báo số lượng byte sẽ lấy trên 1 lần tìm
     CHUNK_SIZE = 65536
 
     try:
-        # Tất nhiên, duyệt file chứ còn gì nữa...
+        offset = 0
+        tkhd_index = 0
+        mdhd_index = 0
         with open(file_path, "rb") as f:
-            data_chunk = f.read(CHUNK_SIZE)
-            pos = data_chunk.find(b'mvhd')
-            size = unpack('>I', data_chunk[pos - 4:pos])[0]
+            while True:
+                f.seek(offset)
+                chunk_data = f.read(CHUNK_SIZE)
 
-            f.seek(pos - 4)
-            data = f.read(size - 4)
-            assign_time_to_metadata(metadata["moov"]["mvhd"], data)
+                if not chunk_data:
+                    break
+                
+                mvhd_pos = chunk_data.find(b"mvhd")
+                if mvhd_pos != -1:
+                    if mvhd_pos < 4:
+                        offset -= 4
+                        f.seek(offset)
+                        chunk_data = f.read(CHUNK_SIZE)
+                    size = unpack('>I', chunk_data[mvhd_pos - 4:mvhd_pos])[0]
+                    f.seek(offset + mvhd_pos - 4)
+                    data = f.read(size)
+                    assign_time_to_metadata(metadata["moov"]["mvhd"], data)
+
+                from_which_byte_pos = 0
+                while True:
+                    tkhd_pos = chunk_data.find(b"tkhd", from_which_byte_pos)
+                    if tkhd_pos != -1 and tkhd_index < 2:
+                        print(tkhd_pos)
+                        if tkhd_pos < 4:
+                            offset -= 4
+                            f.seek(offset)
+                            chunk_data = f.read(CHUNK_SIZE)
+                        size = unpack('>I', chunk_data[tkhd_pos - 4:tkhd_pos])[0]
+                        f.seek(offset + tkhd_pos - 4)
+                        data = f.read(size)
+                        assign_time_to_metadata(metadata["moov"]["trak"][tkhd_index]["tkhd"], data)
+                        from_which_byte_pos += (tkhd_pos + 4)
+                        tkhd_index += 1
+                    else:
+                        break
+
+                from_which_byte_pos = 0
+                while True:
+                    mdhd_pos = chunk_data.find(b"mdhd", from_which_byte_pos)
+                    if mdhd_pos != -1 and mdhd_index < 2:
+                        print(mdhd_pos)
+                        if mdhd_pos < 4:
+                            offset -= 4
+                            f.seek(offset)
+                            chunk_data = f.read(CHUNK_SIZE)
+                        size = unpack('>I', chunk_data[mdhd_pos - 4:mdhd_pos])[0]
+                        f.seek(offset + mdhd_pos - 4)
+                        data = f.read(size)
+                        assign_time_to_metadata(metadata["moov"]["trak"][mdhd_index]["mdia"]["mdhd"], data)
+                        from_which_byte_pos += (mdhd_pos + 4)
+                        mdhd_index += 1
+                    else:
+                        break
+
+                offset += CHUNK_SIZE
             
     except Exception:
         print_exc()

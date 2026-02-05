@@ -10,5 +10,7 @@ if __name__ == "__main__":
     # print_metadata(metadata)
 
     print(metadata['moov']['mvhd'])
-    print(metadata['moov']['trak'][0]['mdia']['mdhd'])
-    print(metadata['moov']['trak'][1]['mdia']['mdhd'])
+    print(metadata['moov']['trak'][0]["tkhd"])
+    print(metadata['moov']['trak'][1]["tkhd"])
+    print(metadata['moov']['trak'][0]["mdia"]["mdhd"])
+    print(metadata['moov']['trak'][1]["mdia"]["mdhd"])
