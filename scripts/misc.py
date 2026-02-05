@@ -242,6 +242,9 @@ def parse_missing_time_header(metadata: defaultdict[str, defaultdict | list | st
                     tkhd_pos = chunk_data.find(b"tkhd", from_which_byte_pos)
 
                     # Tìm được và số lượng tìm thấy chưa quá số lượng box trak
+                    # Phải kiểm tra vì box mdat chứa 1 đống dữ liệu lộn xộn bị 
+                    # nén, đôi khi vô tình 4 byte "tkhd" sẽ đứng cạnh nhau và 
+                    # dẫn đến tìm thừa ra 1 box giả
                     if tkhd_pos != -1 and tkhd_index < TRAK_COUNT:
                         raw_data = extract_raw_data_from_a_box(f, offset, tkhd_pos)
                         assign_time_to_metadata(metadata["moov"]["trak"][tkhd_index]["tkhd"], raw_data)
