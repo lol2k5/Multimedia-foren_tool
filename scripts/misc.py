@@ -3,9 +3,23 @@ from os import environ, path
 from traceback import print_exc
 from collections import defaultdict
 from json import loads, dumps
-from typing import Any, BinaryIO
+from typing import Any, BinaryIO, Callable, TYPE_CHECKING
 from struct import unpack
 from datetime import datetime
+from hashlib import md5, sha1, sha256
+
+
+# Khai báo số lượng byte quy định trên 1 chunk
+CHUNK_SIZE = 65536
+
+# Giúp Pylance hiểu được là đang nhắc tới lớp nào trong 1 thư viện
+# Phải làm vậy vì không import trực tiếp hashlib._Hash được
+if TYPE_CHECKING:
+    import hashlib
+# Pylance là 1 extension giúp kiểm tra code của bạn,
+# dựa vào thư viện typing, đầu ra của hàm, phương thức
+# và kí hiệu của người lập trình để hiểu là 1 biến hoặc
+# thuộc tính thuộc kiểu dữ liệu, lớp nào
 
 
 def extract_mp4_metadata(file_path: str) -> defaultdict[str, defaultdict | list | str | int] | None:
@@ -29,7 +43,7 @@ def extract_mp4_metadata(file_path: str) -> defaultdict[str, defaultdict | list 
         # mp4dump.exe --verbosity 1 --format json "đường_dẫn_đến_file_mp4"
         # --verbosity 1 để lọc các metadata ở mức thông tin
         # --format json để đưa đầu ra thành json
-        command = [mp4dump, "--verbosity", "4", "--format", "json", file_path]
+        command = [mp4dump, "--verbosity", "1", "--format", "json", file_path]
         result = run(
             command,
             capture_output=True,
@@ -204,8 +218,6 @@ def parse_missing_time_header(metadata: defaultdict[str, defaultdict | list | st
     :type file_path: str
     """
 
-    # Khai báo số lượng byte sẽ lấy trên 1 lần tìm
-    CHUNK_SIZE = 65536
     # Số lượng box trak trong file
     TRAK_COUNT = len(metadata["moov"]["trak"])
     
@@ -292,7 +304,8 @@ def assign_time_to_metadata(box: defaultdict[Any], data: bytes) -> None:
         # Version nằm ở vị trí 8
         # Creation Time nằm ở 12
         version = data[8]
-        c_time, m_time = 0, 0
+        c_time = 0
+        m_time = 0
 
         # 32-bit
         if version == 0:
@@ -411,3 +424,79 @@ def print_metadata_box(metadata: defaultdict[Any], depth: int = 0) -> None:
         elif isinstance(value, defaultdict):
             print(f"{prefix}[{key}]")
             print_metadata_box(value, depth + 1)
+
+
+def md5_check(file_path: str) -> str | None:
+    """
+    Tính mã băm md5 của 1 file
+    
+    :param file_path: Đường dẫn đến file
+    :type file_path: str
+    :return: Mã băm tương ứng
+    :rtype: str | None
+    """
+
+    return hash_check(file_path, md5)
+
+
+def sha1_check(file_path: str) -> str | None:
+    """
+    Tính mã băm sha1 của 1 file
+    
+    :param file_path: Đường dẫn đến file
+    :type file_path: str
+    :return: Mã băm tương ứng
+    :rtype: str | None
+    """
+
+    return hash_check(file_path, sha1)
+
+
+def sha256_check(file_path: str) -> str | None:
+    """
+    Tính mã băm sha256 của 1 file
+    
+    :param file_path: Đường dẫn đến file
+    :type file_path: str
+    :return: Mã băm tương ứng
+    :rtype: str | None
+    """
+
+    return hash_check(file_path, sha256)
+
+
+def hash_check(file_path: str, type: Callable[[], "hashlib._Hash"]) -> str | None:
+    """
+    Hàm thực hiện băm chung
+    
+    :param file_path: Đường dẫn đến file
+    :type file_path: str
+    :param type: Khai báo của lớp thuật toán
+    :type type: Callable[[], hashlib._Hash]
+    :return: Dãy được băm theo thuật toán chỉ định
+    :rtype: str | None
+    """
+
+    hashser = type()
+    
+    try:
+        with open(file_path, 'rb') as f:
+            while True:
+                # Đọc file theo chunk
+                data = f.read(CHUNK_SIZE)
+                
+                if not data:
+                    break
+                
+                # Cập nhập mỗi chunk vào kết quả
+                hashser.update(data)
+                
+        # Trả về kết quả dạng chuỗi hexa
+        return (hashser.hexdigest())
+        
+    except FileNotFoundError:
+        print("Lỗi không đọc được file")
+        return None
+    except Exception:
+        print_exc()
+        return None
