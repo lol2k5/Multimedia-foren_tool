@@ -1,0 +1,114 @@
+from collections import defaultdict
+from datetime import datetime
+from traceback import print_exc
+from typing import Any
+
+
+def check_time_consistency(metadata: defaultdict[str, defaultdict | list | str | int]) -> int:
+
+    try:
+        mvhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time = extract_c_n_m_time(metadata)
+            
+        print(mvhd_c_n_m_time)
+        print(tkhd_c_n_m_time)
+        print(mdhd_c_n_m_time)
+
+        FINAL_SCORE = 0
+        FINAL_SCORE += check_c_n_m_in_in_each_box(mdhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time) 
+
+        return FINAL_SCORE
+    
+    except Exception:
+        print_exc()
+        return 0
+
+
+def extract_c_n_m_time(metadata: defaultdict[str, defaultdict | list | str | int]) -> tuple[tuple[datetime], defaultdict[str, datetime | list[datetime]], defaultdict[str, datetime | list[datetime]]] | None:
+    
+    try:
+        mvhd_box = metadata["moov"]["mvhd"]
+        trak_boxs = metadata["moov"]["trak"]
+
+        mvhd_c_n_m_time: tuple[datetime] = (mvhd_box["creation_time"], mvhd_box["modification_time"])
+        tkhd_c_n_m_time = defaultdict(defaultdict)
+        mdhd_c_n_m_time = defaultdict(defaultdict)
+        for i in range(len(trak_boxs)):
+            tkhd_box = trak_boxs[i]["tkhd"]
+            assign_c_n_m_to_var(trak_boxs[i], tkhd_c_n_m_time, tkhd_box["creation_time"], tkhd_box["modification_time"])
+            mdhd_box = trak_boxs[i]["mdia"]["mdhd"]
+            assign_c_n_m_to_var(trak_boxs[i], mdhd_c_n_m_time, mdhd_box["creation_time"], mdhd_box["modification_time"])
+
+        return mvhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time
+
+    except:
+        print_exc()
+        return None
+
+
+def assign_c_n_m_to_var(trak_box: defaultdict[Any], current_var: defaultdict[str, list | Any], c_time : datetime, m_time:datetime) -> None:
+    
+    try:
+        trak_type = trak_box["mdia"]["hdlr"]["handler_type"]
+        if trak_type in current_var:
+            if not isinstance(current_var[trak_type], list):
+                current_var[trak_type] = [current_var[trak_type]]
+            current_var[trak_type].append((c_time, m_time))
+        else:
+            current_var[trak_type] = (c_time, m_time)
+
+    except Exception:
+        print_exc()
+
+
+def check_c_n_m_in_in_each_box(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]], mdhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]]) -> int:
+
+    try:
+        TOTAL_SCORE = 0
+
+        TOTAL_SCORE += compare_c_n_m_in_the_same_box(mvhd_c_n_m_time)
+        
+        trak_type = "vide"
+        if isinstance(tkhd_c_n_m_time[trak_type], list):
+            for vide_tkhd_time in tkhd_c_n_m_time[trak_type]:
+                TOTAL_SCORE += check_c_n_m_in_in_each_box(vide_tkhd_time)
+        else:
+            TOTAL_SCORE += check_c_n_m_in_in_each_box(tkhd_c_n_m_time[trak_type])
+
+        trak_type = "soun"
+        if isinstance(tkhd_c_n_m_time[trak_type], list):
+            for vide_tkhd_time in tkhd_c_n_m_time[trak_type]:
+                TOTAL_SCORE += check_c_n_m_in_in_each_box(vide_tkhd_time)
+        else:
+            TOTAL_SCORE += check_c_n_m_in_in_each_box(tkhd_c_n_m_time[trak_type])
+
+        return TOTAL_SCORE
+
+    except Exception:
+        print_exc()
+        return 0
+
+
+def compare_c_n_m_in_the_same_box(c_n_m: tuple[datetime], message: Any = "") -> int:
+    
+    try:
+        SCORE = 0
+
+        if (c_n_m[0] - c_n_m[1]).total_seconds() < 60:
+            print("")
+            if c_n_m[0] > c_n_m[1]:
+                print("")
+                SCORE += 1
+            else:
+                print("")
+                SCORE += 1
+        else:
+            print("")
+
+        return SCORE
+
+    except Exception:
+        print_exc()
+        return 0
+    
+
+#def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]], mdhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]]) -> int:
