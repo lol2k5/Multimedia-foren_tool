@@ -7,14 +7,24 @@ from typing import Any
 def check_time_consistency(metadata: defaultdict[str, defaultdict | list | str | int]) -> int:
 
     try:
+
+        # Logic chung sẽ nằm ở 3 loại box mvhd, tkhd và mdhd
+        # Tùy loại máy mà có thể có thêm nhưng vô hình chung 
+        # là sẽ tập trung vào 3 cái này
+        # mvhd (Movie Header): Chứa thông tin chung cho toàn 
+        # bộ video (Creation Time, Modification Time, Duration).
+        # tkhd (Track Header): Chứa thông tin riêng cho từng 
+        # luồng (Video track, Audio track). Mỗi track có thời gian tạo/sửa riêng.
+        # mdhd (Media Header): Chứa thông tin chi tiết về media trong track đó.
+        # *1 số công cụ sửa đổi có thay đổi tkhd nhưng không với mdhd
         mvhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time = extract_c_n_m_time(metadata)
             
-        print(mvhd_c_n_m_time)
-        print(tkhd_c_n_m_time)
-        print(mdhd_c_n_m_time)
+        # print(mvhd_c_n_m_time)
+        # print(tkhd_c_n_m_time)
+        # print(mdhd_c_n_m_time)
 
         FINAL_SCORE = 0
-        FINAL_SCORE += check_c_n_m_in_in_each_box(mdhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time) 
+        FINAL_SCORE += check_c_n_m_in_each_box(mvhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time) 
 
         return FINAL_SCORE
     
@@ -60,26 +70,41 @@ def assign_c_n_m_to_var(trak_box: defaultdict[Any], current_var: defaultdict[str
         print_exc()
 
 
-def check_c_n_m_in_in_each_box(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]], mdhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]]) -> int:
+def check_c_n_m_in_each_box(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]], mdhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]]) -> int:
 
     try:
         TOTAL_SCORE = 0
 
+        print("Kiểm tra hộp mvdh!")
         TOTAL_SCORE += compare_c_n_m_in_the_same_box(mvhd_c_n_m_time)
-        
+
+        print("Kiểm tra các hộp vide ở tkhd và mvhd!")
         trak_type = "vide"
         if isinstance(tkhd_c_n_m_time[trak_type], list):
             for vide_tkhd_time in tkhd_c_n_m_time[trak_type]:
-                TOTAL_SCORE += check_c_n_m_in_in_each_box(vide_tkhd_time)
-        else:
-            TOTAL_SCORE += check_c_n_m_in_in_each_box(tkhd_c_n_m_time[trak_type])
+                TOTAL_SCORE += compare_c_n_m_in_the_same_box(vide_tkhd_time)
+        elif tkhd_c_n_m_time[trak_type] != None:
+            TOTAL_SCORE += compare_c_n_m_in_the_same_box(tkhd_c_n_m_time[trak_type])
 
+        if isinstance(mdhd_c_n_m_time[trak_type], list):
+            for vide_mdhd_time in mdhd_c_n_m_time[trak_type]:
+                TOTAL_SCORE += compare_c_n_m_in_the_same_box(vide_mdhd_time)
+        elif mdhd_c_n_m_time[trak_type] != None:
+            TOTAL_SCORE += compare_c_n_m_in_the_same_box(mdhd_c_n_m_time[trak_type])
+
+        print("Kiểm tra các hộp soun ở tkhd và mvhd!")
         trak_type = "soun"
         if isinstance(tkhd_c_n_m_time[trak_type], list):
             for vide_tkhd_time in tkhd_c_n_m_time[trak_type]:
-                TOTAL_SCORE += check_c_n_m_in_in_each_box(vide_tkhd_time)
-        else:
-            TOTAL_SCORE += check_c_n_m_in_in_each_box(tkhd_c_n_m_time[trak_type])
+                TOTAL_SCORE += compare_c_n_m_in_the_same_box(vide_tkhd_time)
+        elif tkhd_c_n_m_time[trak_type] != None:
+            TOTAL_SCORE += compare_c_n_m_in_the_same_box(tkhd_c_n_m_time[trak_type])
+
+        if isinstance(mdhd_c_n_m_time[trak_type], list):
+            for vide_mdhd_time in mdhd_c_n_m_time[trak_type]:
+                TOTAL_SCORE += compare_c_n_m_in_the_same_box(vide_mdhd_time)
+        elif mdhd_c_n_m_time[trak_type] != None:
+            TOTAL_SCORE += compare_c_n_m_in_the_same_box(mdhd_c_n_m_time[trak_type])
 
         return TOTAL_SCORE
 
@@ -88,13 +113,13 @@ def check_c_n_m_in_in_each_box(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time
         return 0
 
 
-def compare_c_n_m_in_the_same_box(c_n_m: tuple[datetime], message: Any = "") -> int:
+def compare_c_n_m_in_the_same_box(c_n_m: tuple[datetime]) -> int:
     
     try:
         SCORE = 0
 
-        if (c_n_m[0] - c_n_m[1]).total_seconds() < 60:
-            print("")
+        if (c_n_m[0] - c_n_m[1]).total_seconds() > 60:
+            print("Có dấu hiệu chỉnh sửa")
             if c_n_m[0] > c_n_m[1]:
                 print("")
                 SCORE += 1
@@ -102,7 +127,7 @@ def compare_c_n_m_in_the_same_box(c_n_m: tuple[datetime], message: Any = "") -> 
                 print("")
                 SCORE += 1
         else:
-            print("")
+            print("An toàn")
 
         return SCORE
 
@@ -111,4 +136,111 @@ def compare_c_n_m_in_the_same_box(c_n_m: tuple[datetime], message: Any = "") -> 
         return 0
     
 
-#def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]], mdhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]]) -> int:
+def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]], mdhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]]) -> int:
+
+    try:
+        # Điểm tổng
+        SCORE = 0
+        THRESHOLD = 5
+        has_many_vide = isinstance(tkhd_c_n_m_time["vide"], list)
+        has_many_soun = isinstance(tkhd_c_n_m_time["soun"], list)
+
+        # Tình uống A: So sánh c_time giữa mvhd và tkhd
+        # Thời gian tạo của mvhd (toàn bộ phim) và tkhd 
+        # (các track video/audio) thường trùng khớp nhau 
+        # (hoặc lệch cực ít).
+        # Nếu có lệnh thì đó là dấu hiệu của Remuxing, 
+        # Repackaging (Đóng gói lại). Có thể hiểu là file
+        # này là một "vỏ container" mới được tạo ra để chứa 
+        # các track video cũ.
+        # => Cực kì nghiêm trọng
+        
+        trak_type = "vide"
+        if has_many_vide:
+            for vide_tkhd_time in tkhd_c_n_m_time[trak_type]:
+                if (mvhd_c_n_m_time[0] - vide_tkhd_time[0]).total_seconds() > THRESHOLD:
+                    print("1 trong các vide tkhd có nghi vấn bị sửa đổi, có dấu hiệu bị đóng gói lại")
+                    SCORE += 1
+        elif tkhd_c_n_m_time[trak_type] != None:
+            if (mvhd_c_n_m_time[0] - tkhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
+                print("Vide tkhd có nghi vấn bị sửa đổi, có dấu hiệu bị đóng gói lại")
+                SCORE += 1
+
+        trak_type = "soun"
+        if has_many_soun:
+            for soun_tkhd_time in tkhd_c_n_m_time[trak_type]:
+                if (mvhd_c_n_m_time[0] - soun_tkhd_time[0]).total_seconds() > THRESHOLD:
+                    print("1 trong các soun tkhd có nghi vấn bị sửa đổi, có dấu hiệu bị đóng gói lại")
+                    SCORE += 1
+        elif tkhd_c_n_m_time[trak_type] != None:
+            if (mvhd_c_n_m_time[0] - tkhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
+                print("Soun tkhd có nghi vấn bị sửa đổi, có dấu hiệu bị đóng gói lại")
+                SCORE += 1
+
+
+        # Tình uống B: So sánh c_time giữa tkhd và mdhd
+        # Chúng phải đồng bộ, nếu bị phát hiện thì là 
+        # có sự can thiệp vào cấu trúc file. Phần mềm 
+        # chỉnh sửa đã cập nhật thông tin hiển thị của 
+        # track (tkhd) để khớp với timeline mới, nhưng 
+        # dữ liệu gốc (mdhd) vẫn giữ nguyên thời gian cũ.
+        # => Do sử dụng các công cụ chỉnh sửa nhanh, nó không
+        # đi chỉnh sửa quá sâu nên mới như thế.
+        
+        trak_type = "vide"
+        if has_many_vide:
+            for vide_tkhd_time, vide_mdhd_time in zip(tkhd_c_n_m_time[trak_type], mdhd_c_n_m_time[trak_type]):
+                if (vide_tkhd_time[0] - vide_mdhd_time[0]).total_seconds() > THRESHOLD:
+                    print("Có dấu hiệu của công cụ chỉnh sửa nhanh")
+                    SCORE += 1
+        elif tkhd_c_n_m_time[trak_type] != None and mdhd_c_n_m_time[trak_type] != None:
+            if (tkhd_c_n_m_time[trak_type][0] - mdhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
+                print("Có dấu hiệu của công cụ chỉnh sửa nhanh")
+                SCORE += 1
+
+        trak_type = "soun"
+        if has_many_soun:
+            for soun_tkhd_time, soun_mdhd_time in zip(tkhd_c_n_m_time[trak_type], mdhd_c_n_m_time[trak_type]):
+                if (soun_tkhd_time[0] - soun_mdhd_time[0]).total_seconds() > THRESHOLD:
+                    print("Có dấu hiệu của công cụ chỉnh sửa nhanh")
+                    SCORE += 1
+        elif tkhd_c_n_m_time[trak_type] != None and mdhd_c_n_m_time[trak_type] != None:
+            if (tkhd_c_n_m_time[trak_type][0] - mdhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
+                print("Có dấu hiệu của công cụ chỉnh sửa nhanh")
+                SCORE += 1
+
+
+        # Tình uống C: So sánh c_time giữa mvhd và mdhd
+        # => File MP4 này chỉ là một bản sao hoặc bản dựng
+        # lại. Nó không chứng minh được sự kiện trong video
+        # đang diễn ra tại thời điểm tạo file. Nếu ai đó
+        # khẳng định "Video này vừa quay xong và gửi ngay",
+        # thì đây là bằng chứng bác bỏ điều đó.
+
+        trak_type = "vide"
+        if has_many_vide:
+            for vide_mdhd_time in mdhd_c_n_m_time[trak_type]:
+                if (mvhd_c_n_m_time[0] - vide_mdhd_time[0]).total_seconds() > THRESHOLD:
+                    print("1 trong các vide mdhd có nghi vấn bị sửa đổi")
+                    SCORE += 1
+        elif mdhd_c_n_m_time[trak_type] != None:
+            if (mvhd_c_n_m_time[0] - mdhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
+                print("Vide mdhd có nghi vấn bị sửa đổi")
+                SCORE += 1
+
+        trak_type = "soun"
+        if has_many_soun:
+            for soun_mdhd_time in mdhd_c_n_m_time[trak_type]:
+                if (mvhd_c_n_m_time[0] - soun_mdhd_time[0]).total_seconds() > THRESHOLD:
+                    print("1 trong các soun mdhd có nghi vấn bị sửa đổi")
+                    SCORE += 1
+        elif mdhd_c_n_m_time[trak_type] != None:
+            if (mvhd_c_n_m_time[0] - mdhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
+                print("Soun mdhd có nghi vấn bị sửa đổi")
+                SCORE += 1
+
+        return SCORE
+
+    except Exception:
+        print_exc()
+        return 0

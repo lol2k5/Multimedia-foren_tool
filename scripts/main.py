@@ -12,6 +12,12 @@ if __name__ == "__main__":
     # print("\nMetadata:")
     # print_metadata(metadata)
 
+    print(metadata["moov"]["mvhd"])
+    print(metadata["moov"]["trak"][0]["tkhd"])
+    print(metadata["moov"]["trak"][1]["tkhd"])
+    print(metadata["moov"]["trak"][0]["mdia"]["mdhd"])
+    print(metadata["moov"]["trak"][1]["mdia"]["mdhd"])
+
     # print("\nHashes: ")
     # print("MD5 hash:", md5_check(file_path))
     # print("SHA1 hash:", sha1_check(file_path))

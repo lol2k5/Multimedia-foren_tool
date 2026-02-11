@@ -321,8 +321,8 @@ def assign_time_to_metadata(box: defaultdict[Any], data: bytes) -> None:
             c_time, m_time = unpack('>QQ', times)
                 
         # Có hay không có thì cũng gán vào, bằng 0 thì chứng tỏ lỗi
-        box["creation_time"] = convert_mp4_time(c_time) if c_time > 0 else 0 
-        box["modification_time"] = convert_mp4_time(m_time) if c_time > 0 else 0
+        box["creation_time"] = convert_mp4_time(c_time) if c_time > 0 else None 
+        box["modification_time"] = convert_mp4_time(m_time) if c_time > 0 else None
 
     except:
         print_exc()
