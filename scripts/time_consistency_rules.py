@@ -56,7 +56,7 @@ def extract_c_n_m_time(metadata: defaultdict[str, defaultdict | list | str | int
 
 
 def assign_c_n_m_to_var(trak_box: defaultdict[Any], current_var: defaultdict[str, list | Any], c_time : datetime, m_time:datetime) -> None:
-    
+
     try:
         trak_type = trak_box["mdia"]["hdlr"]["handler_type"]
         if trak_type in current_var:

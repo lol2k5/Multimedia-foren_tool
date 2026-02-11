@@ -6,7 +6,6 @@ from json import loads, dumps
 from typing import Any, BinaryIO, Callable, TYPE_CHECKING
 from struct import unpack
 from datetime import datetime
-from hashlib import md5, sha1, sha256
 
 
 # Khai báo số lượng byte quy định trên 1 chunk
@@ -41,9 +40,9 @@ def extract_mp4_metadata(file_path: str) -> defaultdict[str, defaultdict | list 
     try:
         # Thực hiện chạy câu lệnh để phân tích file qua đường dẫn được đưa:
         # mp4dump.exe --verbosity 1 --format json "đường_dẫn_đến_file_mp4"
-        # --verbosity 1 để lọc các metadata ở mức thông tin
+        # --verbosity 4 để lọc các metadata ở mức cao nhất
         # --format json để đưa đầu ra thành json
-        command = [mp4dump, "--verbosity", "1", "--format", "json", file_path]
+        command = [mp4dump, "--verbosity", "4", "--format", "json", file_path]
         result = run(
             command,
             capture_output=True,
@@ -426,45 +425,6 @@ def print_metadata_box(metadata: defaultdict[Any], depth: int = 0) -> None:
             print_metadata_box(value, depth + 1)
 
 
-def md5_check(file_path: str) -> str | None:
-    """
-    Tính mã băm md5 của 1 file
-    
-    :param file_path: Đường dẫn đến file
-    :type file_path: str
-    :return: Mã băm tương ứng
-    :rtype: str | None
-    """
-
-    return hash_check(file_path, md5)
-
-
-def sha1_check(file_path: str) -> str | None:
-    """
-    Tính mã băm sha1 của 1 file
-    
-    :param file_path: Đường dẫn đến file
-    :type file_path: str
-    :return: Mã băm tương ứng
-    :rtype: str | None
-    """
-
-    return hash_check(file_path, sha1)
-
-
-def sha256_check(file_path: str) -> str | None:
-    """
-    Tính mã băm sha256 của 1 file
-    
-    :param file_path: Đường dẫn đến file
-    :type file_path: str
-    :return: Mã băm tương ứng
-    :rtype: str | None
-    """
-
-    return hash_check(file_path, sha256)
-
-
 def hash_check(file_path: str, type: Callable[[], "hashlib._Hash"]) -> str | None:
     """
     Hàm thực hiện băm chung
@@ -500,3 +460,50 @@ def hash_check(file_path: str, type: Callable[[], "hashlib._Hash"]) -> str | Non
     except Exception:
         print_exc()
         return None
+
+
+def find_box_pos(file_path: str, box_to_search: str) -> tuple[int, int]:
+    """
+    Hàm tìm vị trí 1 box trong file mp4
+    
+    :param file_path: Đường dẫn đến file mp4
+    :type file_path: str
+    :param box_to_search: Tên box
+    :type box_to_search: str
+    :return: Vị trí cùng với offset tìm thấy, vị trí thực sẽ = offset + pos - 4,
+    không tìm thấy thì trả về offset = CHUNK_SIZE * n và pos = -1,
+    lỗi trả về CHUNK_SIZE = 0 và pos = -1
+    :rtype: tuple[int, int]
+    """
+
+    try:
+        offset = 0
+        pos = -1
+
+        with open(file_path, "rb") as f:
+            while True:
+                # Đọc chunk đó
+                f.seek(offset)
+                chunk_data = f.read(CHUNK_SIZE)
+
+                # Không đọc được thì thoát ra
+                if not chunk_data:
+                    break
+
+                # Tìm thử, nếu thấy thì thoát ra
+                pos = chunk_data.find(bytes(box_to_search))
+                if pos != -1:
+                    break
+
+                # Nếu không thì tìm tiếp
+                offset += CHUNK_SIZE
+
+        return offset, pos
+    
+    except FileNotFoundError:
+        print("Lỗi! không tìm thấy file")
+        return 0, -1
+
+    except Exception:
+        print_exc()
+        return 0, -1

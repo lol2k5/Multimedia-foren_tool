@@ -1,4 +1,5 @@
-from misc import extract_mp4_metadata, print_metadata, print_metadata_box, md5_check, sha1_check, sha256_check
+from misc import extract_mp4_metadata, print_metadata, print_metadata_box
+from integrity_rules import md5_check, sha1_check, sha256_check
 from time_consistency_rules import check_time_consistency
 
 
@@ -7,10 +8,10 @@ if __name__ == "__main__":
     print("File:", file_path)
 
     metadata = extract_mp4_metadata(file_path)
-    # print("\nStructure:")
-    # print_metadata_box(metadata)
-    # print("\nMetadata:")
-    # print_metadata(metadata)
+    print("\nStructure:")
+    print_metadata_box(metadata)
+    print("\nMetadata:")
+    print_metadata(metadata)
 
     print(metadata["moov"]["mvhd"])
     print(metadata["moov"]["trak"][0]["tkhd"])
@@ -23,4 +24,4 @@ if __name__ == "__main__":
     # print("SHA1 hash:", sha1_check(file_path))
     # print("SHA256 hash:", sha256_check(file_path))
 
-    check_time_consistency(metadata)
+    # check_time_consistency(metadata)
