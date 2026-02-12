@@ -11,6 +11,53 @@ from datetime import datetime
 # Khai báo số lượng byte quy định trên 1 chunk
 CHUNK_SIZE = 65536
 
+# Danh sách chứa độ lớn nhỏ nhất của từng box
+# Được tạo bởi gemini
+MP4_BOX_MIN_SIZES = {
+    # --- Special Boxes ---
+    'ftyp': 16, # 8 Header + 4 Major Brand + 4 Minor Version
+    'uuid': 24, # 8 Header + 16 Extended Type (UUID)
+    
+    # --- Container / Standard Boxes (Min: 8 bytes) ---
+    # Những box này chứa các box con khác hoặc dữ liệu thô, không có Version/Flags
+    'moov': 8, 'trak': 8, 'mdia': 8, 'minf': 8, 'stbl': 8, 
+    'mvex': 8, 'moof': 8, 'traf': 8, 'mfra': 8, 'udta': 8,
+    'edts': 8, 'dinf': 8, 'ipro': 8, 'sinf': 8, 'chi ': 8, 
+    'frma': 8, 'schm': 8, 'iinf': 8, 'skip': 8, 'free': 8, 
+    'wide': 8,
+    
+    # --- Full Boxes (Min: 12 bytes) ---
+    # Cấu trúc: Header (8) + Version (1) + Flags (3) = 12 bytes
+    
+    # 1. Movie & Track Headers
+    'mvhd': 12, 'tkhd': 12, 'mdhd': 12, 'mehd': 12, 'trex': 12,
+    
+    # 2. Media Info Headers
+    'vmhd': 12, 'smhd': 12, 'hmhd': 12, 'nmhd': 12,
+    
+    # 3. Data Reference & Handlers
+    'hdlr': 12, 'dref': 12, 'url ': 12, 'urn ': 12,
+    
+    # 4. Sample Table (Metadata chi tiết về frame)
+    'stsd': 12, 'stts': 12, 'ctts': 12, 'stsc': 12, 'stsz': 12, 
+    'stz2': 12, 'stco': 12, 'co64': 12, 'stss': 12, 'stsh': 12,
+    'padb': 12, 'stdp': 12, 'sdtp': 12, 'sbgp': 12, 'sgpd': 12,
+    'cprt': 12, # Copyright
+    
+    # 5. Fragment Boxes (Quan trọng cho câu hỏi của bạn)
+    'mfhd': 12, # Movie Fragment Header
+    'tfhd': 12, # Track Fragment Header
+    'trun': 12, # Track Run (Sample data trong fragment)
+    'tfdt': 12, # Track Fragment Decode Time
+    'tfra': 12, # Track Fragment Random Access
+    'mfro': 12, # Movie Fragment Random Access Offset
+    
+    # 6. Metadata / Security
+    'meta': 12, 'keys': 12, 'ilst': 8, # Lưu ý: 'ilst' của Apple thường là 8, ISO đôi khi là 12. Để 8 cho an toàn.
+    'pssh': 12, # Protection System Specific Header (DRM)
+    'elst': 12, # Edit List
+}
+
 # Giúp Pylance hiểu được là đang nhắc tới lớp nào trong 1 thư viện
 # Phải làm vậy vì không import trực tiếp hashlib._Hash được
 if TYPE_CHECKING:
@@ -218,7 +265,7 @@ def parse_missing_time_header(metadata: defaultdict[str, defaultdict | list | st
     """
 
     # Số lượng box trak trong file
-    TRAK_COUNT = len(metadata["moov"]["trak"])
+    TRAK_COUNT = len(metadata["moov"]["trak"]) if isinstance(metadata["moov"]["trak"], list) else 1
     
     try:
         # Khai báo các biến như vị trí đang xét hiện tại
@@ -258,8 +305,11 @@ def parse_missing_time_header(metadata: defaultdict[str, defaultdict | list | st
                     # dẫn đến tìm thừa ra 1 box giả
                     if tkhd_pos != -1 and tkhd_index < TRAK_COUNT:
                         raw_data = extract_raw_data_from_a_box(f, offset, tkhd_pos)
-                        assign_time_to_metadata(metadata["moov"]["trak"][tkhd_index]["tkhd"], raw_data)
-                        
+                        if TRAK_COUNT > 1:
+                            assign_time_to_metadata(metadata["moov"]["trak"][tkhd_index]["tkhd"], raw_data)
+                        else:
+                            assign_time_to_metadata(metadata["moov"]["trak"]["tkhd"], raw_data)
+
                         # Sau khi thực hiện xong thì tiếp tục tìm
                         from_which_byte_pos += (tkhd_pos + 4)
                         tkhd_index += 1
@@ -272,7 +322,10 @@ def parse_missing_time_header(metadata: defaultdict[str, defaultdict | list | st
                     mdhd_pos = chunk_data.find(b"mdhd", from_which_byte_pos)
                     if mdhd_pos != -1 and mdhd_index < TRAK_COUNT:
                         raw_data = extract_raw_data_from_a_box(f, offset, mdhd_pos)
-                        assign_time_to_metadata(metadata["moov"]["trak"][mdhd_index]["mdia"]["mdhd"], raw_data)
+                        if TRAK_COUNT > 1:
+                            assign_time_to_metadata(metadata["moov"]["trak"][mdhd_index]["mdia"]["mdhd"], raw_data)
+                        else:
+                            assign_time_to_metadata(metadata["moov"]["trak"]["mdia"]["mdhd"], raw_data)
                         from_which_byte_pos += (mdhd_pos + 4)
                         mdhd_index += 1
                     else:
@@ -388,12 +441,14 @@ def convert_mp4_time(time: int) -> datetime | int:
 def print_metadata(metadata: defaultdict[Any]) -> None:
     """
     In metadata ra dạng dễ đọc hơi (1 chút), nói chung là quay về dạng json
-    
+
     :param metadata: metadata lọc được qua hàm extract_mp4_metadata
     :type metadata: defaultdict[Any]
     """
-
-    print(dumps(metadata, indent=4, default=str, ensure_ascii=False))
+    try:
+        print(dumps(metadata, indent=4, default=str, ensure_ascii=False))
+    except Exception:
+        print_exc()
 
 
 def print_metadata_box(metadata: defaultdict[Any], depth: int = 0) -> None:
@@ -406,23 +461,26 @@ def print_metadata_box(metadata: defaultdict[Any], depth: int = 0) -> None:
     :type depth: int
     """
 
-    # Tạo thụt đầu dòng
-    prefix = " " * 4 * depth  
+    try:    
+        # Tạo thụt đầu dòng
+        prefix = " " * 4 * depth  
 
-    for key, value in metadata.items():
-        # Kiểm tra kiểu dữ liệu
-        # Nếu là list thì in theo dạng [tên_box] #số_thứ_tự
-        if isinstance(value, list):
-            for i, item in enumerate(value):
-                # Nếu nó là 1 box thì thực hiện in thông tin
-                if isinstance(item, (defaultdict, list)):
-                    print(f"{prefix}[{key}] #{i + 1}")
-                    print_metadata_box(item, depth + 1)
+        for key, value in metadata.items():
+            # Kiểm tra kiểu dữ liệu
+            # Nếu là list thì in theo dạng [tên_box] #số_thứ_tự
+            if isinstance(value, list):
+                for i, item in enumerate(value):
+                    # Nếu nó là 1 box thì thực hiện in thông tin
+                    if isinstance(item, (defaultdict, list)):
+                        print(f"{prefix}[{key}] #{i + 1}")
+                        print_metadata_box(item, depth + 1)
 
-        # Nếu là defaultdict thì thực hiện in và gọi đệ quy như bình thường
-        elif isinstance(value, defaultdict):
-            print(f"{prefix}[{key}]")
-            print_metadata_box(value, depth + 1)
+            # Nếu là defaultdict thì thực hiện in và gọi đệ quy như bình thường
+            elif isinstance(value, defaultdict):
+                print(f"{prefix}[{key}]")
+                print_metadata_box(value, depth + 1)
+    except Exception:
+        print_exc()
 
 
 def hash_check(file_path: str, type: Callable[[], "hashlib._Hash"]) -> str | None:
@@ -491,7 +549,7 @@ def find_box_pos(file_path: str, box_to_search: str) -> tuple[int, int]:
                     break
 
                 # Tìm thử, nếu thấy thì thoát ra
-                pos = chunk_data.find(bytes(box_to_search))
+                pos = chunk_data.find(box_to_search.encode())
                 if pos != -1:
                     break
 
@@ -507,3 +565,18 @@ def find_box_pos(file_path: str, box_to_search: str) -> tuple[int, int]:
     except Exception:
         print_exc()
         return 0, -1
+    
+
+def get_min_size(box_type: str) -> int:
+    """
+    Trả về kích thước tối thiểu của box.
+    Nếu box lạ không có trong dict, mặc định là 8 (Standard Header).
+    
+    :param box_type: Tên loại box
+    :type box_type: str
+    :return: Size bé nhất của box đó
+    :rtype: int
+    """
+
+    # Mặc định nếu không có trong từ điển thì để là 8
+    return MP4_BOX_MIN_SIZES.get(box_type, 8)

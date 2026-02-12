@@ -1,4 +1,4 @@
-from misc import hash_check, find_box_pos
+from misc import hash_check, find_box_pos, get_min_size
 from hashlib import md5, sha1, sha256
 from traceback import print_exc
 from collections import defaultdict
@@ -204,6 +204,69 @@ def check_moov_and_mdat_offset(file_path: str) -> int:
         print("Lỗi, không đọc được file")
         return 0
 
+    except Exception:
+        print_exc()
+        return 0
+
+
+def is_fragment(metadata: defaultdict[str, defaultdict | list | str | int]) -> int:
+    """
+    Kiểm tra fragment thông qua sự xuất hiện của box moof
+
+    Trong cấu trúc file MP4 (ISO Base Media File Format), 
+    dữ liệu video thường được chứa trong moov (cho file 
+    thường) hoặc chia nhỏ ra các moof (cho file stream/fragmented MP4).
+    
+    :param metadata: metadata của file
+    :type metadata: defaultdict[str, defaultdict | list | str | int]
+    :return: Số điểm nghi ngờ
+    :rtype: int
+    """
+    
+    try:
+        return 1 if "moof" in metadata else 0
+    except Exception:
+        return 0
+
+
+def check_box_min_size(metadata: defaultdict[str, defaultdict | list | str | int]) -> int:
+    """
+    Kiểm tra xem các box có size nhỏ hơn size mà nó có thể có không
+    
+    :param metadata: metadata lọc được qua hàm extract_mp4_metadaa  
+    :type metadata: metadata: defaultdict[str, defaultdict | list | str | int]
+    :return: Số điểm nghi ngờ
+    :rtype: int
+    """
+
+    try:
+        SCORE = 0
+
+        for key, value in metadata.items():
+            # Kiểm tra kiểu dữ liệu
+            # Nếu là list thì kiểm tra từng cái 1
+            if isinstance(value, list):
+                for item in value:
+                    # Nếu nó là 1 box thì thực hiện kiểm tra
+                    if isinstance(item, (defaultdict, list)):
+                        if get_min_size(key) > item["size"]:
+                            print("Phát hiện box có độ lớn nhỏ hơn độ lớn min của loại này!")
+                            SCORE += 1
+                        # else:
+                        #     print(f"Box loại {key} an toàn")
+                        SCORE += check_box_min_size(item)
+
+            # Nếu là defaultdict thì thực hiện kiểm tra và gọi đệ quy
+            elif isinstance(value, defaultdict) and value != None:
+                if get_min_size(key) > value["size"]:
+                    print("Phát hiện box có độ lớn nhỏ hơn độ lớn min của loại này!")
+                    SCORE += 1
+                # else:
+                #     print(f"Box loại {key} an toàn")
+                SCORE += check_box_min_size(value)
+    
+        return SCORE
+    
     except Exception:
         print_exc()
         return 0
