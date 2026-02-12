@@ -58,7 +58,7 @@ def sha256_check(file_path: str) -> str | None:
 
 def check_trak_integrity(metadata: defaultdict[str, defaultdict | list | str | int]) -> int:
     """
-    Hàm kiểm tra tính toàn vẹn của trak
+    Hàm kiểm tra tính toàn vẹn của các box trak
     
     :param metadata: metadata của file
     :type metadata: defaultdict[str, defaultdict | list | str | int]
@@ -69,24 +69,49 @@ def check_trak_integrity(metadata: defaultdict[str, defaultdict | list | str | i
     try:
         TOTAL_SCORE = 0
 
-        # Lướt qua từng box trak
-        for trak_box in metadata["moov"]["trak"]:
-            # Thay vì kiểm tra số lượng, kiểm tra xem box đó
-            # xem có thực sự "đọc được" không
-            # Để kiểm tra thì ta kiểm tra sự tồn tại của box stsz,
-            # chứa kích thước của từng khung hình
-            if "stsz" not in trak_box["mdia"]["minf"]["stbl"]:
-                print("")
-                TOTAL_SCORE += 1
-            
-            # Nếu thành công thì sang kiểm tra box mdia trong nó
-            else:
-                box_type = trak_box["mdia"]["hdlr"]["handler_type"]
-                TOTAL_SCORE += check_mdia_integrity(trak_box["mdia"], box_type)
+        # Nếu chỉ có 1 box, kiểm tra nó luôn
+        if not isinstance(metadata["moov"]["trak"], list):
+            TOTAL_SCORE += check_trak_box(metadata["moov"]["trak"])
 
-            
+        # Nếu có nhiều hơn 1, lướt qua từng box trak
+        else:
+            # Làm tương tự như trên với từng box
+            for trak_box in metadata["moov"]["trak"]:
+                TOTAL_SCORE += check_trak_box(trak_box)
 
         return TOTAL_SCORE
+    
+    except Exception:
+        print_exc()
+        return 0
+
+
+def check_trak_box(trak_box: defaultdict[Any]) -> int:
+    """
+    Kiểm tra tính toàn vẹn của 1 box trak
+    
+    :param trak_box: box trak
+    :type trak_box: defaultdict[Any]
+    :return: Số điểm nghi ngờ
+    :rtype: int
+    """
+
+    try:
+        SCORE = 0
+        # Kiểm tra xem box đó có thực sự "đọc được" không
+        # Để kiểm tra thì ta kiểm tra sự tồn tại của box stsz,
+        # chứa kích thước của từng khung hình
+        if "stsz" not in trak_box["mdia"]["minf"]["stbl"]:
+            print("")
+            SCORE += 1
+        
+        # Nếu thành công thì sang kiểm tra box mdia trong nó
+        else:
+            box_type = trak_box["mdia"]["hdlr"]["handler_type"]
+            SCORE += check_mdia_integrity(trak_box["mdia"], box_type)
+
+        return SCORE
+
     except Exception:
         print_exc()
         return 0
@@ -159,6 +184,8 @@ def check_mdia_integrity(mdia_box: defaultdict[Any], box_type: str) -> int:
             if not all_in_stbl:
                 print("")
                 SCORE += 1
+            else:
+                print("Các box stsd, stts, stsc, stsz, stco đều tồn tại")
 
         return SCORE
     except Exception:
@@ -224,7 +251,10 @@ def is_fragment(metadata: defaultdict[str, defaultdict | list | str | int]) -> i
     """
     
     try:
-        return 1 if "moof" in metadata else 0
+        if "moof" in metadata:
+            print("Phát hiện phân mảnh")
+            return 1
+        return 0
     except Exception:
         return 0
 

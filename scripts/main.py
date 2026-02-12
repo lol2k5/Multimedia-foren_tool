@@ -1,5 +1,5 @@
 from misc import extract_mp4_metadata, print_metadata, print_metadata_box, find_box_pos
-from integrity_rules import md5_check, sha1_check, sha256_check, is_fragment, check_box_min_size
+from integrity_rules import md5_check, sha1_check, sha256_check, check_trak_integrity, check_moov_and_mdat_offset, is_fragment, check_box_min_size
 from time_consistency_rules import check_time_consistency
 
 
@@ -27,5 +27,7 @@ if __name__ == "__main__":
     # check_time_consistency(metadata)
 
     # print(find_box_pos(file_path, "moof"))
-    # print(is_fragment(file_path))
+    print(check_trak_integrity(metadata))
+    print(check_moov_and_mdat_offset(file_path))
+    print(is_fragment(metadata))
     print(check_box_min_size(metadata))
