@@ -5,6 +5,14 @@ from typing import Any
 
 
 def check_time_consistency(metadata: defaultdict[str, defaultdict | list | str | int]) -> int:
+    """
+    Hàm tổng hợp số điểm từ luật liên quan tới thời gian
+
+    :param metadata: metadata của file
+    :type metadata: defaultdict[str, defaultdict  |  list  |  str  |  int]
+    :return: Số điểm
+    :rtype: int
+    """
 
     try:
 
@@ -18,13 +26,20 @@ def check_time_consistency(metadata: defaultdict[str, defaultdict | list | str |
         # mdhd (Media Header): Chứa thông tin chi tiết về media trong track đó.
         # *1 số công cụ sửa đổi có thay đổi tkhd nhưng không với mdhd
         mvhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time = extract_c_n_m_time(metadata)
+        
+        mvhd_duration = metadata["moov"]["mvhd"]["duration"]
+        mvhd_timescale = metadata["moov"]["mvhd"]["timescale"]
+        duration_samples = extract_total_duration_sample(metadata)
             
         # print(mvhd_c_n_m_time)
         # print(tkhd_c_n_m_time)
         # print(mdhd_c_n_m_time)
 
         FINAL_SCORE = 0
-        FINAL_SCORE += check_c_n_m_in_each_box(mvhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time) 
+        FINAL_SCORE += check_c_n_m_in_each_box(mvhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time)
+        if duration_samples != None:
+            FINAL_SCORE += compare_mvhd_and_duration_samples(mvhd_duration, duration_samples, mvhd_timescale)
+
 
         return FINAL_SCORE
     
@@ -238,6 +253,94 @@ def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: default
             if (mvhd_c_n_m_time[0] - mdhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
                 print("Soun mdhd có nghi vấn bị sửa đổi")
                 SCORE += 1
+
+        return SCORE
+
+    except Exception:
+        print_exc()
+        return 0
+    
+
+def extract_total_duration_sample(metadata: defaultdict[str, defaultdict | list | str | int]) -> defaultdict[str, int | list[int]] | None:
+    """
+    Lấy tổng thời lượng thực tế của toàn bộ các khung hình (frames) của mỗi box trak đó.
+    Lấy theo đơn vị timescale
+    
+    :param metadata: Metadata của file đó
+    :type metadata: defaultdict[str, defaultdict  |  list  |  str  |  int]
+    :return: Các tổng thời lượng được phân loại trước đó
+    :rtype: defaultdict[str, int | list[int]] | None
+    """
+
+    try:
+        total_duration: defaultdict[str, int | list[int]] = defaultdict(defaultdict)
+        
+        # Thực hiện khai thác mỗi box trak
+        for trak_box in metadata["moov"]["trak"]:
+            trak_type = trak_box["mdia"]["hdlr"]["handler_type"]
+            temp = 0
+
+            # Lây entrie ra và thực hiện tính tổng
+            for entrie in trak_box["mdia"]["minf"]["stbl"]["stts"]["entries"]:
+                temp += entrie["sample_duration"] * entrie["sample_count"]
+
+            # Tính xong thì thực hiện thêm chúng vào biến trả về
+            if trak_type in total_duration:
+                if not isinstance(total_duration[trak_type], list):
+                    total_duration[trak_type] = [total_duration[trak_type]]
+                total_duration[trak_type].append(temp)
+            else:
+                total_duration[trak_type] = (temp)
+
+            return total_duration
+
+    except Exception:
+        print_exc()
+        return None
+    
+
+def compare_mvhd_and_duration_samples(mvhd_duration: int, duration_samples: defaultdict[str, int | list[int]], timescale: int) -> int:
+    """_summary_
+
+    :param mvhd_c_n_m_time: _description_
+    :type mvhd_c_n_m_time: int
+    :param duration_samples: _description_
+    :type duration_samples: defaultdict[str, int  |  list[int]]
+    :param timescale: _description_
+    :type timescale: int
+    :return: _description_
+    :rtype: int
+    """
+
+    try:
+        # Khai báo số điểm cần tính
+        SCORE = 0
+        # Tính thời gian ra đơn vị giây
+        mvhd_duration_per_s = mvhd_duration / timescale
+
+        # Thực hiện so sánh từng phần thời gian lấy được
+        for trak_type in duration_samples:
+            # Nếu có nhiều hơn 1 box cùng loại thì thực hiện
+            # so sánh từng cái 1
+            if isinstance(duration_samples[trak_type], list):
+                for smaller_box_duration in duration_samples[trak_type]:
+                    time_per_s = smaller_box_duration / timescale
+                    if mvhd_duration_per_s != time_per_s:
+                        print(f"1 box loại {trak_type} có vấn đề, có dấu hiệu cắt xén ẩu (Truncated/Trimmed)")
+                        print(f"Lệch khoảng {abs(mvhd_duration_per_s - time_per_s)}")
+                        SCORE += 1
+                    else:
+                        print(f"1 box loại {trak_type} an toàn!")
+            
+            # Không thì thực hiện như bình thường
+            else:
+                time_per_s = duration_samples[trak_type] / timescale
+                if mvhd_duration_per_s != time_per_s:
+                    print(f"Box loại {trak_type} có vấn đề, có dấu hiệu cắt xén ẩu (Truncated/Trimmed)")
+                    print(f"Lệch khoảng {abs(mvhd_duration_per_s - time_per_s)}")
+                    SCORE += 1
+                else:
+                    print(f"Box loại {trak_type} an toàn!")
 
         return SCORE
 

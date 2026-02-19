@@ -5,6 +5,38 @@ from collections import defaultdict
 from typing import Any
 
 
+def check_integrity(file_path: str, metadata: defaultdict[str, defaultdict | list | str | int]) -> int:
+    """
+    Hàm tổng hợp số điểm từ luật liên quan tới tính toàn vẹn
+
+    :param file_path: Đường dẫn đến file
+    :type file_path: str
+    :param metadata: Metadata của file đó
+    :type metadata: defaultdict[str, defaultdict  |  list  |  str  |  int]
+    :return: Tổng số điểm
+    :rtype: int  
+    """
+
+    try:
+        print("\nHashes: ")
+        print("MD5 hash:", md5_check(file_path))
+        print("SHA1 hash:", sha1_check(file_path))
+        print("SHA256 hash:", sha256_check(file_path))
+
+        FINAL_SCORE = 0
+        FINAL_SCORE += check_trak_integrity(metadata)
+        FINAL_SCORE += check_moov_and_mdat_offset(file_path)
+        FINAL_SCORE += is_fragment(metadata)
+        FINAL_SCORE += check_box_min_size(metadata)
+
+        return FINAL_SCORE
+
+    except Exception:
+        print_exc()
+        return 0
+
+
+
 def md5_check(file_path: str) -> str | None:
     """
     Tính mã băm md5 của 1 file
@@ -102,7 +134,7 @@ def check_trak_box(trak_box: defaultdict[Any]) -> int:
         # Để kiểm tra thì ta kiểm tra sự tồn tại của box stsz,
         # chứa kích thước của từng khung hình
         if "stsz" not in trak_box["mdia"]["minf"]["stbl"]:
-            print("")
+            print("Không có box stsz?")
             SCORE += 1
         
         # Nếu thành công thì sang kiểm tra box mdia trong nó
@@ -153,13 +185,13 @@ def check_mdia_integrity(mdia_box: defaultdict[Any], box_type: str) -> int:
         # Đầu tiên là kiểm tra sự tồn tại 3 hộp
         # mdhd, hdlr và minf
         if "mdhd" not in mdia_box:
-            print("")
+            print("Không có box mdhd?")
             SCORE += 1
         if "hdlr" not in mdia_box:
-            print("")
+            print("Không có box hdlr?")
             SCORE += 1
         if "minf" not in mdia_box:
-            print("")
+            print("Không có box minf!!!")
             SCORE += 1
 
         # Nếu minf có tồn tại thì tiếp tục kiểm tra nó  
@@ -169,12 +201,12 @@ def check_mdia_integrity(mdia_box: defaultdict[Any], box_type: str) -> int:
             # Phải có header (vmhd hoặc smhd tùy loại trak)
             header_to_check = {"vide": "vmhd", "soun": "smhd"}
             if header_to_check[box_type] not in minf_box:
-                print("")
+                print(f"Track loại {box_type} bị thiếu tiêu đề bắt buộc trong minf!")
                 SCORE += 1
             
             # Trong dinf phải có dref 
             if "dref" not in minf_box["dinf"]:
-                print("")
+                print("Không có dref trong box dinf?")
                 SCORE += 1
             
             # Danh sách các box được liệt kê phải có trong stbl
@@ -182,7 +214,7 @@ def check_mdia_integrity(mdia_box: defaultdict[Any], box_type: str) -> int:
             box_to_check = ["stsd", "stts", "stsc", "stsz", "stco"]
             all_in_stbl = all(box in minf_box["stbl"] for box in box_to_check)
             if not all_in_stbl:
-                print("")
+                print("Thiếu 1 trong trong các box stsd, stts, stsc, stsz, stco!")
                 SCORE += 1
             else:
                 print("Các box stsd, stts, stsc, stsz, stco đều tồn tại")

@@ -4,7 +4,7 @@ from time_consistency_rules import check_time_consistency
 
 
 if __name__ == "__main__":
-    file_path = r"video_samples\13439252_2160_3840_24fps.mp4"
+    file_path = r"c:\Users\admin\Downloads\D01_V_flat_move_0001.mp4"
     print("File:", file_path)
 
     metadata = extract_mp4_metadata(file_path)
@@ -18,16 +18,17 @@ if __name__ == "__main__":
     # print(metadata["moov"]["trak"][1]["tkhd"])
     # print(metadata["moov"]["trak"][0]["mdia"]["mdhd"])
     # print(metadata["moov"]["trak"][1]["mdia"]["mdhd"])
+    # print(metadata["moov"]["trak"][0]["mdia"]["minf"]["stbl"]["stts"])
 
     # print("\nHashes: ")
     # print("MD5 hash:", md5_check(file_path))
     # print("SHA1 hash:", sha1_check(file_path))
     # print("SHA256 hash:", sha256_check(file_path))
 
-    # check_time_consistency(metadata)
+    print(check_time_consistency(metadata))
 
     # print(find_box_pos(file_path, "moof"))
-    print(check_trak_integrity(metadata))
-    print(check_moov_and_mdat_offset(file_path))
-    print(is_fragment(metadata))
-    print(check_box_min_size(metadata))
+    # print(check_trak_integrity(metadata))
+    # print(check_moov_and_mdat_offset(file_path))
+    # print(is_fragment(metadata))
+    # print(check_box_min_size(metadata))
