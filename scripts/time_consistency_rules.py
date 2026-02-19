@@ -40,7 +40,6 @@ def check_time_consistency(metadata: defaultdict[str, defaultdict | list | str |
         if duration_samples != None:
             FINAL_SCORE += compare_mvhd_and_duration_samples(mvhd_duration, duration_samples, mvhd_timescale)
 
-
         return FINAL_SCORE
     
     except Exception:
@@ -263,8 +262,8 @@ def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: default
 
 def extract_total_duration_sample(metadata: defaultdict[str, defaultdict | list | str | int]) -> defaultdict[str, int | list[int]] | None:
     """
-    Lấy tổng thời lượng thực tế của toàn bộ các khung hình (frames) của mỗi box trak đó.
-    Lấy theo đơn vị timescale
+    Lấy tổng thời lượng thực tế của toàn bộ các khung hình (frames) của mỗi box trak đó
+    Lấy theo giây thật (đã chia cho timescale)
     
     :param metadata: Metadata của file đó
     :type metadata: defaultdict[str, defaultdict  |  list  |  str  |  int]
@@ -278,6 +277,7 @@ def extract_total_duration_sample(metadata: defaultdict[str, defaultdict | list 
         # Thực hiện khai thác mỗi box trak
         for trak_box in metadata["moov"]["trak"]:
             trak_type = trak_box["mdia"]["hdlr"]["handler_type"]
+            timescale = trak_box["mdia"]["mdhd"]["timescale"]
             temp = 0
 
             # Lây entrie ra và thực hiện tính tổng
@@ -288,11 +288,11 @@ def extract_total_duration_sample(metadata: defaultdict[str, defaultdict | list 
             if trak_type in total_duration:
                 if not isinstance(total_duration[trak_type], list):
                     total_duration[trak_type] = [total_duration[trak_type]]
-                total_duration[trak_type].append(temp)
+                total_duration[trak_type].append(temp / timescale)
             else:
-                total_duration[trak_type] = (temp)
+                total_duration[trak_type] = temp / timescale
 
-            return total_duration
+        return total_duration
 
     except Exception:
         print_exc()
@@ -300,15 +300,17 @@ def extract_total_duration_sample(metadata: defaultdict[str, defaultdict | list 
     
 
 def compare_mvhd_and_duration_samples(mvhd_duration: int, duration_samples: defaultdict[str, int | list[int]], timescale: int) -> int:
-    """_summary_
+    """
+    So sánh duration của mvhd và tổng duration của từng entrie trong box stts 
+    của từng box trak
 
-    :param mvhd_c_n_m_time: _description_
-    :type mvhd_c_n_m_time: int
-    :param duration_samples: _description_
+    :param mvhd_duration: Duration của mvhd
+    :type mvhd_duration: int
+    :param duration_samples: Duration của từng box
     :type duration_samples: defaultdict[str, int  |  list[int]]
-    :param timescale: _description_
+    :param timescale: Timescale của video
     :type timescale: int
-    :return: _description_
+    :return: Tổng điểm
     :rtype: int
     """
 
@@ -324,23 +326,36 @@ def compare_mvhd_and_duration_samples(mvhd_duration: int, duration_samples: defa
             # so sánh từng cái 1
             if isinstance(duration_samples[trak_type], list):
                 for smaller_box_duration in duration_samples[trak_type]:
-                    time_per_s = smaller_box_duration / timescale
-                    if mvhd_duration_per_s != time_per_s:
+                    # Tính lượng thời gian cách biệt
+                    diff = abs(mvhd_duration_per_s - smaller_box_duration)
+                    
+                    # Nếu cách biệt quá 1.5 giây thì chắc chắn có vấn đề
+                    if diff > 1.5:
                         print(f"1 box loại {trak_type} có vấn đề, có dấu hiệu cắt xén ẩu (Truncated/Trimmed)")
-                        print(f"Lệch khoảng {abs(mvhd_duration_per_s - time_per_s)}")
                         SCORE += 1
+                    
+                    # Nếu cách biệt trong khoảng 0.5 đến gần 1.5, có thể do điện thoại lag nên bị vậy
+                    elif diff > 0.5:
+                        print(f"1 box loại {trak_type} có thể có vấn đề, có thể bị cắt xén ẩu") 
+                        SCORE += 1
+                    
+                    # Trường hợp còn lại thì là không có vấn đề gì
                     else:
                         print(f"1 box loại {trak_type} an toàn!")
+                    print(f"Lệch khoảng {diff} giây")
             
             # Không thì thực hiện như bình thường
             else:
-                time_per_s = duration_samples[trak_type] / timescale
-                if mvhd_duration_per_s != time_per_s:
+                diff = abs(mvhd_duration_per_s - duration_samples[trak_type])
+                if diff > 1.5:
                     print(f"Box loại {trak_type} có vấn đề, có dấu hiệu cắt xén ẩu (Truncated/Trimmed)")
-                    print(f"Lệch khoảng {abs(mvhd_duration_per_s - time_per_s)}")
+                    SCORE += 1
+                elif diff > 0.5:
+                    print(f"Box loại {trak_type} có thể có vấn đề, có thể bị cắt xén ẩu") 
                     SCORE += 1
                 else:
                     print(f"Box loại {trak_type} an toàn!")
+                print(f"Lệch khoảng {diff} giây")
 
         return SCORE
 
