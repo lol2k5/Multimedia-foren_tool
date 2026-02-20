@@ -18,7 +18,7 @@ def check_integrity(file_path: str, metadata: defaultdict[str, defaultdict | lis
     """
 
     try:
-        print("\nHashes: ")
+        print("Hashes: ")
         print("MD5 hash:", md5_check(file_path))
         print("SHA1 hash:", sha1_check(file_path))
         print("SHA256 hash:", sha256_check(file_path))
@@ -276,7 +276,7 @@ def is_fragment(metadata: defaultdict[str, defaultdict | list | str | int]) -> i
     dữ liệu video thường được chứa trong moov (cho file 
     thường) hoặc chia nhỏ ra các moof (cho file stream/fragmented MP4).
     
-    :param metadata: metadata của file
+    :param metadata: Metadata của file
     :type metadata: defaultdict[str, defaultdict | list | str | int]
     :return: Số điểm nghi ngờ
     :rtype: int
@@ -295,8 +295,8 @@ def check_box_min_size(metadata: defaultdict[str, defaultdict | list | str | int
     """
     Kiểm tra xem các box có size nhỏ hơn size mà nó có thể có không
     
-    :param metadata: metadata lọc được qua hàm extract_mp4_metadaa  
-    :type metadata: metadata: defaultdict[str, defaultdict | list | str | int]
+    :param metadata: Metadata lọc được qua hàm extract_mp4_metadaa  
+    :type metadata: defaultdict[str, defaultdict | list | str | int]
     :return: Số điểm nghi ngờ
     :rtype: int
     """

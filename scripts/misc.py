@@ -6,6 +6,7 @@ from json import loads, dumps
 from typing import Any, BinaryIO, Callable, TYPE_CHECKING
 from struct import unpack
 from datetime import datetime
+from os import path
 
 
 # Khai báo số lượng byte quy định trên 1 chunk
@@ -580,3 +581,45 @@ def get_min_size(box_type: str) -> int:
 
     # Mặc định nếu không có trong từ điển thì để là 8
     return MP4_BOX_MIN_SIZES.get(box_type, 8)
+
+
+def file_copy(source_path: str, destination_path: str) -> None:
+    """
+    Hàm copy file theo từng byte 1, đang thử nghiệm,
+    có thể sẽ được thay bằng hàm có sẵn
+
+    :param source_path: Đường dẫn chứa file cần copy
+    :type source_path: str
+    :param destination_path: Đường dẫn copy đến, nếu là thư mục thì 
+    file được copy trùng tên file gốc
+    :type destination_path: str
+    :raises FileNotFoundError: Nếu không tìm được file gốc hay thư 
+    mục đích thì trả về lỗi này
+    """
+
+    try:
+        # Kiểm tra điều kiện gây lỗi
+        if path.exists(destination_path) and path.isfile(source_path):
+            # Nếu như là đường dẫn đến thư mục, thực hiện 
+            # nối tên file với đường dẫn
+            if path.isdir(destination_path):
+                file_name = path.basename(source_path)
+                destination_path = path.join(destination_path, file_name)
+            
+            # Thực hiện copy từng byte 1
+            with open(source_path, "rb") as s:
+                with open(destination_path, "wb") as d:
+                    while True:
+                        chunk_data = s.read(CHUNK_SIZE)
+                        if chunk_data:
+                            d.write(chunk_data)
+                        else:
+                            break
+
+        else:
+            raise FileNotFoundError("Lỗi, không tìm thấy đường dẫn file gốc hay đường dẫn đích")
+
+    except FileNotFoundError as e :
+        print(e.with_traceback())
+    except Exception:
+        print_exc()
