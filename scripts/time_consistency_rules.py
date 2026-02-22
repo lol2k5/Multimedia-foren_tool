@@ -2,6 +2,7 @@ from collections import defaultdict
 from datetime import datetime
 from traceback import print_exc
 from typing import Any
+from integrity_rules import is_fragment
 
 
 def check_time_consistency(metadata: defaultdict[str, defaultdict | list | str | int]) -> int:
@@ -45,8 +46,9 @@ def check_time_consistency(metadata: defaultdict[str, defaultdict | list | str |
         # print(mdhd_c_n_m_time)
 
         FINAL_SCORE = 0
-        FINAL_SCORE += check_c_n_m_in_each_box(mvhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time)
-        FINAL_SCORE += cross_check_c_n_m(mvhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time)
+        if not is_fragment(metadata):
+            FINAL_SCORE += check_c_n_m_in_each_box(mvhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time)
+            FINAL_SCORE += cross_check_c_n_m(mvhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time)
         if duration_samples != None:
             FINAL_SCORE += compare_mvhd_and_duration_samples(mvhd_duration, duration_samples, mvhd_timescale)
 
@@ -220,6 +222,8 @@ def compare_c_n_m_in_the_same_box(c_n_m: tuple[datetime]) -> int:
 def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]], mdhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]]) -> int:
     """
     Hàm thực hiện kiểm tra chéo các hộp với nhau
+    * Sau nghiên cứu phát hiện các công cụ thay đổi được mvhd
+    => mvhd không còn quá đáng tin
 
     :param mvhd_c_n_m_time: c_time và m_time trên hộp mvhd
     :type mvhd_c_n_m_time: tuple[datetime]
@@ -254,13 +258,13 @@ def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: default
         if has_many_vide:
             for vide_tkhd_time in tkhd_c_n_m_time[trak_type]:
                 if (mvhd_c_n_m_time[0] - vide_tkhd_time[0]).total_seconds() > THRESHOLD:
-                    print("1 trong các vide tkhd có nghi vấn bị sửa đổi, có dấu hiệu bị đóng gói lại")
+                    print("1 trong các vide tkhd có nghi vấn bị sửa đổi, hoặc là có thay đổi ở mvhd, có dấu hiệu bị đóng gói lại")
                     SCORE += 1
                 else:
                     print("An toàn")
         elif tkhd_c_n_m_time[trak_type] != None:
             if (mvhd_c_n_m_time[0] - tkhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
-                print("Vide tkhd có nghi vấn bị sửa đổi, có dấu hiệu bị đóng gói lại")
+                print("Vide tkhd có nghi vấn bị sửa đổi, hoặc là có thay đổi ở mvhd, có dấu hiệu bị đóng gói lại")
                 SCORE += 1
             else:
                 print("An toàn")
@@ -269,13 +273,13 @@ def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: default
         if has_many_soun:
             for soun_tkhd_time in tkhd_c_n_m_time[trak_type]:
                 if (mvhd_c_n_m_time[0] - soun_tkhd_time[0]).total_seconds() > THRESHOLD:
-                    print("1 trong các soun tkhd có nghi vấn bị sửa đổi, có dấu hiệu bị đóng gói lại")
+                    print("1 trong các soun tkhd có nghi vấn bị sửa đổi, hoặc là có thay đổi ở mvhd, có dấu hiệu bị đóng gói lại")
                     SCORE += 1
                 else:
                     print("An toàn")
         elif tkhd_c_n_m_time[trak_type] != None:
             if (mvhd_c_n_m_time[0] - tkhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
-                print("Soun tkhd có nghi vấn bị sửa đổi, có dấu hiệu bị đóng gói lại")
+                print("Soun tkhd có nghi vấn bị sửa đổi, hoặc là có thay đổi ở mvhd, có dấu hiệu bị đóng gói lại")
                 SCORE += 1
             else:
                 print("An toàn")
@@ -334,13 +338,13 @@ def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: default
         if has_many_vide:
             for vide_mdhd_time in mdhd_c_n_m_time[trak_type]:
                 if (mvhd_c_n_m_time[0] - vide_mdhd_time[0]).total_seconds() > THRESHOLD:
-                    print("1 trong các vide mdhd có nghi vấn bị sửa đổi")
+                    print("1 trong các vide mdhd có nghi vấn bị sửa đổi, hoặc là có thay đổi ở mvhd")
                     SCORE += 1
                 else:
                     print("An toàn")
         elif mdhd_c_n_m_time[trak_type] != None:
             if (mvhd_c_n_m_time[0] - mdhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
-                print("Vide mdhd có nghi vấn bị sửa đổi")
+                print("Vide mdhd có nghi vấn bị sửa đổi, hoặc là có thay đổi ở mvhd")
                 SCORE += 1
             else:
                 print("An toàn")
@@ -427,6 +431,7 @@ def compare_mvhd_and_duration_samples(mvhd_duration: int, duration_samples: defa
         # Tính thời gian ra đơn vị giây
         mvhd_duration_per_s = mvhd_duration / timescale
 
+        print("So sánh mvhd và duration samples")
         # Thực hiện so sánh từng phần thời gian lấy được
         for trak_type in duration_samples:
             # Nếu có nhiều hơn 1 box cùng loại thì thực hiện

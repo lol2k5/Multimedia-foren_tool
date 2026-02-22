@@ -427,11 +427,15 @@ def convert_mp4_time(time: int) -> datetime | int:
 
     try:
         time_gap = 2082844800
-        # Convert sang ngày tháng (Epoch 1904)
+        # Convert sang ngày tháng (Quicktime (1904) => Epoch (1970))
         # Chênh lệch 1904 - 1970 là 2082844800 giây
         time = time - time_gap
 
         # Do datetime là quy chuẩn từ năm 1970
+        # Lưu ý nhỏ, datetime nhận được sẽ mặc định được tính theo máy
+        # tức là đồng hồ của máy tính thuộc timezone UTC+7, nó sẽ lấy
+        # đống byte đọc được, chuyển sang thời gian thực và cộng thêm 
+        # 7 giờ
         return datetime.fromtimestamp(time)
     
     except Exception:
@@ -623,3 +627,44 @@ def file_copy(source_path: str, destination_path: str) -> None:
         print(e.with_traceback())
     except Exception:
         print_exc()
+
+
+def extract_metadata_using_exiftool(file_path: str) -> dict[str, Any] | None:
+    """
+    Lấy metadata sử dụng exiftool, mp4dump thật ra lại không đọc được 1 số metadata có
+    giá trị cao trong giám định
+
+    :param file_path: Đường dẫn đến file
+    :type file_path: str
+    :return: metadata được trả về
+    :rtype: dict[str, Any]
+    """
+
+    exiftool = environ.get("EXIFTOOL_PATH", r"exiftool\exiftool.exe")
+    if not path.exists(exiftool):
+        print("Không tìm thấy đường dẫn của mp4dump")
+        return None
+    
+    try:
+        # Thực hiện chạy câu lệnh để phân tích file qua đường dẫn được đưa:
+        # exiftool.exe -j -a -api QuickTimeUTC=1 "đường_dẫn_đến_file_mp4"
+        # Còn lại thì gần như là i chang cách xử lý mp4
+        command = [exiftool, "-j", "-a", "-api", "QuickTimeUTC=1", file_path]
+        result = run(
+            command,
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            errors='replace'
+        )
+
+        if result.returncode == 0:
+            metadata = loads(result.stdout, object_pairs_hook=dupplicate_handling)[0]
+            return metadata
+        else:
+            print("Lỗi trong khi chạy tool")
+            return None
+        
+    except Exception:
+        print_exc()
+        return None
