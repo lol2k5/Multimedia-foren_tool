@@ -474,3 +474,4 @@ def compare_mvhd_and_duration_samples(mvhd_duration: int, duration_samples: defa
     except Exception:
         print_exc()
         return 0
+    

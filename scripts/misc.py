@@ -333,7 +333,7 @@ def parse_missing_time_header(metadata: defaultdict[str, defaultdict | list | st
                         break
 
                 # Sau khi quét xong chunk này thì chuyển sang chunk khác
-                offset += CHUNK_SIZE
+                offset += CHUNK_SIZE - 4
             
     except Exception:
         print_exc()
@@ -559,7 +559,7 @@ def find_box_pos(file_path: str, box_to_search: str) -> tuple[int, int]:
                     break
 
                 # Nếu không thì tìm tiếp
-                offset += CHUNK_SIZE
+                offset += CHUNK_SIZE - 4
 
         return offset, pos
     

@@ -16,7 +16,21 @@ def check_software_tool(exiftool_metadata: dict[str, Any]) -> int:
     :rtype: int
     """
 
-    pass
+    try:
+        FINAL_SCORE = 0
+
+        if have_GPS(exiftool_metadata):
+            FINAL_SCORE += check_timezone_difference(exiftool_metadata)
+        FINAL_SCORE += check_major_brand(exiftool_metadata)
+        FINAL_SCORE += check_compatible_brands(exiftool_metadata)
+        FINAL_SCORE += check_for_encoder(exiftool_metadata)
+        FINAL_SCORE += check_mvhd_timescale(exiftool_metadata["TimeScale"])
+
+        return FINAL_SCORE
+    
+    except Exception:
+        print_exc()
+        return 0
 
 
 def have_GPS(exiftool_metadata: dict[str, Any]) -> bool:
@@ -60,24 +74,51 @@ def check_timezone_difference(exiftool_metadata: dict[str, Any]) -> int:
     :rtype: int
     """
 
-    try: 
+    try:
+        SCORE = 0 
         # Thực hiện lấy timezone từ các trường liên quan
         timezone_from_GPS = caculate_timezone_through_GPS(exiftool_metadata)
-        timezone_from_CreateDate = extract_timezone_from_CreateDate(exiftool_metadata)
+        timezone_from_CreateDates = extract_timezone_from_CreateDates(exiftool_metadata)
+
+        if timezone_from_GPS == -1:
+            return 0
 
         # Thực hiện so sánh
-        if timezone_from_GPS == timezone_from_CreateDate:
-            print("Không có sự khác biệt!")
-            return 0
+        if timezone_from_CreateDates[0] == -1:
+            print("Không lấy được timezone từ CreateDate")
         else:
-            print("Có sự khác biệt giữa timezone từ GPS và CreateDate")
-            print(f"Chênh lệch: {abs(timezone_from_CreateDate - timezone_from_GPS)}")
-            return 1
+            if timezone_from_GPS == timezone_from_CreateDates[0]:
+                print("Không có sự khác biệt!")
+            else:
+                print("Có sự khác biệt giữa timezone từ GPS và CreateDate!")
+                print(f"Chênh lệch: {abs(timezone_from_CreateDates[0] - timezone_from_GPS)}")
+                SCORE += 1
 
+        if timezone_from_CreateDates[1] == -1:
+            print("Không lấy được timezone từ TrackCreateDate")
+        else:
+            if timezone_from_GPS == timezone_from_CreateDates[1]:
+                print("Không có sự khác biệt!")
+            else:
+                print("Có sự khác biệt giữa timezone từ GPS và TrackCreateDate!")
+                print(f"Chênh lệch: {abs(timezone_from_CreateDates[1] - timezone_from_GPS)}")
+                SCORE += 1
+
+        if timezone_from_CreateDates[2] == -1:
+            print("Không lấy được timezone từ MediaCreateDate")
+        else:
+            if timezone_from_GPS == timezone_from_CreateDates[2]:
+                print("Không có sự khác biệt!")
+            else:
+                print("Có sự khác biệt giữa timezone từ GPS và MediaCreateDate!")
+                print(f"Chênh lệch: {abs(timezone_from_CreateDates[2] - timezone_from_GPS)}")
+                SCORE += 1
+
+        return SCORE
 
     except Exception:
         print_exc()
-        return 1
+        return 0
 
 
 def caculate_timezone_through_GPS(exiftool_metadata: dict[str, Any]) -> float:
@@ -102,7 +143,10 @@ def caculate_timezone_through_GPS(exiftool_metadata: dict[str, Any]) -> float:
         elif "GPSPosition" in exiftool_metadata:
             temp = [float(num) for num in findall(pattern, exiftool_metadata["GPSPosition"])]
             latitude_in_list, longitude_in_list = temp[:3], temp[3:]
-
+        else:
+            print("Không thể lấy được timezone qua GPS")
+            return -1
+        
         # Tính kinh và vĩ độ    
         latitude = caculate_coordinate(latitude_in_list[0], latitude_in_list[1], latitude_in_list[2])
         longitude = caculate_coordinate(longitude_in_list[0], longitude_in_list[1], longitude_in_list[2])
@@ -147,26 +191,172 @@ def caculate_coordinate(degree: int | float, minute: int | float, second: int | 
     return degree + (minute / 60) + (second / 3600)
 
 
-def extract_timezone_from_CreateDate(exiftool_metadata: dict[str, Any]) -> float:
+def extract_timezone_from_CreateDates(exiftool_metadata: dict[str, Any]) -> tuple[float]:
     """
-    Trích xuất timezone dạng số giờ từ trường CreateDate
+    Trích xuất timezone dạng số giờ từ trường các trường CreateDate
 
     :param exiftool_metadata: Metadata lấy được từ exiftool
     :type exiftool_metadata: dict[str, Any]
     :return: Số giờ
-    :rtype: float
+    :rtype: tuple[float]
     """
 
     try:
         # %Y:%m:%d - Năm:Tháng:Ngày
         # %H:%M:%S - Giờ:Phút:Giây
         # %z - Bắt múi giờ (hỗ trợ cả dạng +07:00 hoặc +0700)
-        dt = datetime.strptime(exiftool_metadata["CreateDate"], "%Y:%m:%d %H:%M:%S%z")
+        pattern = "%Y:%m:%d %H:%M:%S%z"
+
+        # Thực hiện lọc lấy thời gian
+        dt_1 = datetime.strptime(exiftool_metadata["CreateDate"], pattern)
+        dt_2 = datetime.strptime(exiftool_metadata["TrackCreateDate"], pattern)
+        dt_3 = datetime.strptime(exiftool_metadata["MediaCreateDate"], pattern)
 
         # Tính lấy offset
-        utc_offset = dt.utcoffset().total_seconds() / 3600
-        return utc_offset
+        utc_offsets = (
+            dt_1.utcoffset().total_seconds() / 3600,
+            dt_2.utcoffset().total_seconds() / 3600,
+            dt_3.utcoffset().total_seconds() / 3600
+        )
+
+        return utc_offsets
     
     except Exception:
         print_exc()
         return -1
+    
+
+def check_major_brand(exiftool_metadata: dict[str, str | Any]) -> int:
+    """
+    Thực hiện kiểm tra major brand
+
+    :param exiftool_metadata: Metadata lấy được từ exiftool
+    :type exiftool_metadata: dict[str, str | Any]
+    :return: Có vi phạm gì không
+    :rtype: int
+    """
+
+    try:
+        print(f"Major brand là: {exiftool_metadata['MajorBrand']}")
+        # Lấy metadata cần kiểm tra ra và đổi nó về viết thường
+        # để dễ kiểm tra
+        brand_to_check = exiftool_metadata["MajorBrand"].lower()
+
+        # Thực hiện kiểm tra
+        if brand_to_check.find("mp4 v2") != -1:
+            return 0
+        
+        if brand_to_check.find("mp4 base media v1") != -1:
+            print("=> Nghi vấn sửa đổi hạ cấp major brand!")
+            return 1
+        
+        if brand_to_check.find("mp4") != -1:
+            print("=> Loại Mp4 không xác định?")
+            return 1
+        
+        print("=> Không xác nhận được loại!")
+        return 1
+
+    except Exception:
+        print_exc()
+        return 0
+    
+
+def check_compatible_brands(exiftool_metadata: dict[str, list[str] | str | Any]) -> int:
+    """
+    Kiểm tra trường compatile brand
+
+    :param exiftool_metadata: Metadata lấy được từ exiftool
+    :type exiftool_metadata: dict[str, list[str] | str |  Any]
+    :return: Số điểm nghi ngờ
+    :rtype: int
+    """
+
+    try:
+        print(f"Compatible brands là: {exiftool_metadata['CompatibleBrands']}")
+        # Nếu chỉ có 2 tag isom và mp42 thì an toàn
+        if set(exiftool_metadata["CompatibleBrands"]) == {"isom", "mp42"}:
+            print("Không có gì bất thường ở compatible brands")
+            return 0
+        
+        # Nếu không thì kiểm tra theo trường hợp như dưới
+        SCORE = 0
+        if "mp41" in exiftool_metadata["CompatibleBrands"]:
+            print("=> Nghi vấn sửa đổi hạ cấp compatible brands!")
+            SCORE += 1
+
+        if "iso2" in exiftool_metadata["CompatibleBrands"] or "avc1" in exiftool_metadata["CompatibleBrands"]:
+            print("=> compatible brands được chuẩn hóa, có thể đã đi qua công cụ chỉnh sửa nào đó!")
+            SCORE += 1
+
+        # Trường họp qt chỉ xuất hiện khi video qua hệ máy apple
+        # xác định hệ máy qua 2 tag Make hoặc Author trong metadata
+        maker_info = str(exiftool_metadata.get("Make", exiftool_metadata.get("Author", ""))).lower()
+        if "qt" in exiftool_metadata["CompatibleBrands"] and maker_info.find("apple") == -1:
+            print("=> Chắc chắn đã có chỉnh sửa do có qt nhưng hệ máy không phải của apple!")
+            SCORE += 1
+
+        if "dash" in exiftool_metadata["CompatibleBrands"] or "iso6" in exiftool_metadata["CompatibleBrands"]:
+            print("Có vẻ video được tải từ các trang như facebook, youtube về!")
+
+        return SCORE
+    
+    except Exception:
+        print_exc()
+        return 0
+    
+
+def check_for_encoder(exiftool_metadata: dict[str, Any]) -> int:
+    """
+    Kiểm tra xem có encoder không?
+
+    :param exiftool_metadata: Metadata lấy được từ 
+    :type exiftool_metadata: dict[str, Any]
+    :return: _description_
+    :rtype: int
+    """
+
+    try:
+        if "Encoder" in exiftool_metadata:
+            print("Phát hiện có Encoder => có chỉnh sửa")
+            print(f"Encoder đó là: {exiftool_metadata['Encoder']}")
+            return 1
+        
+        print("Không thấy encoder")
+        return 0
+
+    except Exception:
+        print_exc()
+        return 0
+    
+
+def check_mvhd_timescale(timescale: int) -> int:
+    """
+    Kiểm tra timescale trong hộp mvhd để tìm kiếm dấu 
+    vết chỉnh sửa
+    Với exiftool thì là kiểm tra trường TimeScale 
+
+    :param timescale: Timescale của box mvhd
+    :type timescale: int
+    :return: Liệu có vấn đề không
+    :rtype: int
+    """
+    
+    try:
+        # Danh sách các timescale nguyên bản phổ biến nhất trên thiết bị di động, có thể sẽ dùng
+        # 600: Chuẩn Apple (iPhone)
+        # 10000: Chuẩn của Samsung
+        # 90000: Chuẩn điện thoại/camera dùng MPEG
+        # 1000000: Chuẩn micro-giây
+        # STANDARD_TIMESCALES = {600, 10000, 90000, 1000000}
+
+        if timescale == 1000:
+            print("Timescale = 1000, rất có thể video đã bị render/mux bởi các công cụ chỉnh sửa!")
+            SCORE += 1
+
+        print(f"Timescale ở mvhd là {timescale}, có vẻ an toàn")
+        return 0
+
+    except Exception:
+        print_exc()
+        return 0
