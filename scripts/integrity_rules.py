@@ -214,12 +214,13 @@ def check_mdia_integrity(mdia_box: defaultdict[Any], box_type: str) -> int:
             box_to_check = ["stsd", "stts", "stsc", "stsz", "stco"]
             all_in_stbl = all(box in minf_box["stbl"] for box in box_to_check)
             if not all_in_stbl:
-                print("Thiếu 1 trong trong các box stsd, stts, stsc, stsz, stco!")
+                print("Không tồn tại 1 hoặc nhiều trong các box stsd, stts, stsc, stsz, stco!")
                 SCORE += 1
             else:
                 print("Các box stsd, stts, stsc, stsz, stco đều tồn tại")
 
         return SCORE
+
     except Exception:
         print_exc()
         return 0

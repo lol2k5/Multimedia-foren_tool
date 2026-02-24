@@ -25,6 +25,7 @@ def check_software_tool(exiftool_metadata: dict[str, Any]) -> int:
         FINAL_SCORE += check_compatible_brands(exiftool_metadata)
         FINAL_SCORE += check_for_encoder(exiftool_metadata)
         FINAL_SCORE += check_mvhd_timescale(exiftool_metadata["TimeScale"])
+        FINAL_SCORE += check_media_language(exiftool_metadata)
 
         return FINAL_SCORE
     
@@ -197,7 +198,7 @@ def extract_timezone_from_CreateDates(exiftool_metadata: dict[str, Any]) -> tupl
 
     :param exiftool_metadata: Metadata lấy được từ exiftool
     :type exiftool_metadata: dict[str, Any]
-    :return: Số giờ
+    :return: Số giờ từ các trường có metadata chứa thời gian
     :rtype: tuple[float]
     """
 
@@ -232,7 +233,7 @@ def check_major_brand(exiftool_metadata: dict[str, str | Any]) -> int:
 
     :param exiftool_metadata: Metadata lấy được từ exiftool
     :type exiftool_metadata: dict[str, str | Any]
-    :return: Có vi phạm gì không
+    :return: Có nghi ngờ thì trả về 1, ngược lại thì 0
     :rtype: int
     """
 
@@ -244,6 +245,7 @@ def check_major_brand(exiftool_metadata: dict[str, str | Any]) -> int:
 
         # Thực hiện kiểm tra
         if brand_to_check.find("mp4 v2") != -1:
+            print("Không có gì khả nghi ở major brand.")
             return 0
         
         if brand_to_check.find("mp4 base media v1") != -1:
@@ -312,7 +314,7 @@ def check_for_encoder(exiftool_metadata: dict[str, Any]) -> int:
 
     :param exiftool_metadata: Metadata lấy được từ 
     :type exiftool_metadata: dict[str, Any]
-    :return: _description_
+    :return: Có tồn tại trả về 1, ngược lại thì 0
     :rtype: int
     """
 
@@ -335,10 +337,13 @@ def check_mvhd_timescale(timescale: int) -> int:
     Kiểm tra timescale trong hộp mvhd để tìm kiếm dấu 
     vết chỉnh sửa
     Với exiftool thì là kiểm tra trường TimeScale 
+    *Hiện tại luật này mới đảm bảo đúng với môi trường 
+    trong bài thực nghiệm
 
+    
     :param timescale: Timescale của box mvhd
     :type timescale: int
-    :return: Liệu có vấn đề không
+    :return: Có tồn tại trả về 1, ngược lại thì 0
     :rtype: int
     """
     
@@ -352,11 +357,34 @@ def check_mvhd_timescale(timescale: int) -> int:
 
         if timescale == 1000:
             print("Timescale = 1000, rất có thể video đã bị render/mux bởi các công cụ chỉnh sửa!")
-            SCORE += 1
+            return 1
 
         print(f"Timescale ở mvhd là {timescale}, có vẻ an toàn")
         return 0
 
+    except Exception:
+        print_exc()
+        return 0
+    
+
+def check_media_language(exiftool_metadata: dict[str, Any]) -> int:
+    """
+    Kiểm tra sự tồn tại của trường MediaLanguageCode
+    trong metadata lấy từ exiftool
+
+    :param exiftool_metadata: Metadata lấy bằng exiftool
+    :type exiftool_metadata: dict[str, Any]
+    :return: Có tồn tại trả về 1, ngược lại thì 0
+    :rtype: int
+    """
+
+    try:
+        if "MediaLanguageCode" in exiftool_metadata:
+            print("Phát hiện sự tồn tại của trường MediaLanguageCode!")
+            return 1
+
+        return 0
+    
     except Exception:
         print_exc()
         return 0
