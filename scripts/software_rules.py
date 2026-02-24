@@ -6,12 +6,14 @@ from datetime import datetime
 from pytz import timezone
 
 
-def check_software_tool(exiftool_metadata: dict[str, Any]) -> int:
+def check_software_tool(exiftool_metadata: dict[str, Any], checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
     """
     Tổng hợp các luật kiểm tra liên quan đến phần mềm
 
     :param exiftool_metadata: Metadata lấy bằng exiftool
     :type exiftool_metadata: dict[str, Any]
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
     :return: Số điểm nghi ngờ
     :rtype: int
     """
@@ -20,12 +22,12 @@ def check_software_tool(exiftool_metadata: dict[str, Any]) -> int:
         FINAL_SCORE = 0
 
         if have_GPS(exiftool_metadata):
-            FINAL_SCORE += check_timezone_difference(exiftool_metadata)
-        FINAL_SCORE += check_major_brand(exiftool_metadata)
-        FINAL_SCORE += check_compatible_brands(exiftool_metadata)
-        FINAL_SCORE += check_for_encoder(exiftool_metadata)
-        FINAL_SCORE += check_mvhd_timescale(exiftool_metadata["TimeScale"])
-        FINAL_SCORE += check_media_language(exiftool_metadata)
+            FINAL_SCORE += check_timezone_difference(exiftool_metadata, checklist)
+        FINAL_SCORE += check_major_brand(exiftool_metadata, checklist)
+        FINAL_SCORE += check_compatible_brands(exiftool_metadata, checklist)
+        FINAL_SCORE += check_for_encoder(exiftool_metadata, checklist)
+        FINAL_SCORE += check_mvhd_timescale(exiftool_metadata["TimeScale"], checklist)
+        FINAL_SCORE += check_media_language(exiftool_metadata, checklist)
 
         return FINAL_SCORE
     
@@ -65,12 +67,14 @@ def have_GPS(exiftool_metadata: dict[str, Any]) -> bool:
         return False
     
 
-def check_timezone_difference(exiftool_metadata: dict[str, Any]) -> int:
+def check_timezone_difference(exiftool_metadata: dict[str, Any], checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
     """
     Kiểm tra sự khác nhau về timezone tính từ GPS và lấy từ CreateDate
 
     :param exiftool_metadata: Metadata lấy từ exiftool
     :type exiftool_metadata: dict[str, Any]
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
     :return: Số điểm nghi ngờ
     :rtype: int
     """
@@ -94,6 +98,7 @@ def check_timezone_difference(exiftool_metadata: dict[str, Any]) -> int:
                 print("Có sự khác biệt giữa timezone từ GPS và CreateDate!")
                 print(f"Chênh lệch: {abs(timezone_from_CreateDates[0] - timezone_from_GPS)}")
                 SCORE += 1
+                checklist["software"]["timezone"][0] = True
 
         if timezone_from_CreateDates[1] == -1:
             print("Không lấy được timezone từ TrackCreateDate")
@@ -104,6 +109,7 @@ def check_timezone_difference(exiftool_metadata: dict[str, Any]) -> int:
                 print("Có sự khác biệt giữa timezone từ GPS và TrackCreateDate!")
                 print(f"Chênh lệch: {abs(timezone_from_CreateDates[1] - timezone_from_GPS)}")
                 SCORE += 1
+                checklist["software"]["timezone"][0] = True
 
         if timezone_from_CreateDates[2] == -1:
             print("Không lấy được timezone từ MediaCreateDate")
@@ -114,6 +120,7 @@ def check_timezone_difference(exiftool_metadata: dict[str, Any]) -> int:
                 print("Có sự khác biệt giữa timezone từ GPS và MediaCreateDate!")
                 print(f"Chênh lệch: {abs(timezone_from_CreateDates[2] - timezone_from_GPS)}")
                 SCORE += 1
+                checklist["software"]["timezone"][0] = True
 
         return SCORE
 
@@ -128,6 +135,8 @@ def caculate_timezone_through_GPS(exiftool_metadata: dict[str, Any]) -> float:
 
     :param exiftool_metadata: Metadata lấy được từ exiftool
     :type exiftool_metadata: dict[str, Any]
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
     :return: Số giờ
     :rtype: float
     """
@@ -227,12 +236,14 @@ def extract_timezone_from_CreateDates(exiftool_metadata: dict[str, Any]) -> tupl
         return -1
     
 
-def check_major_brand(exiftool_metadata: dict[str, str | Any]) -> int:
+def check_major_brand(exiftool_metadata: dict[str, str | Any], checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
     """
     Thực hiện kiểm tra major brand
 
     :param exiftool_metadata: Metadata lấy được từ exiftool
     :type exiftool_metadata: dict[str, str | Any]
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
     :return: Có nghi ngờ thì trả về 1, ngược lại thì 0
     :rtype: int
     """
@@ -250,13 +261,16 @@ def check_major_brand(exiftool_metadata: dict[str, str | Any]) -> int:
         
         if brand_to_check.find("mp4 base media v1") != -1:
             print("=> Nghi vấn sửa đổi hạ cấp major brand!")
+            checklist["software"]["major_brand"][0] = True
             return 1
         
         if brand_to_check.find("mp4") != -1:
             print("=> Loại Mp4 không xác định?")
+            checklist["software"]["major_brand"][0] = True
             return 1
         
         print("=> Không xác nhận được loại!")
+        checklist["software"]["major_brand"][0] = True
         return 1
 
     except Exception:
@@ -264,12 +278,14 @@ def check_major_brand(exiftool_metadata: dict[str, str | Any]) -> int:
         return 0
     
 
-def check_compatible_brands(exiftool_metadata: dict[str, list[str] | str | Any]) -> int:
+def check_compatible_brands(exiftool_metadata: dict[str, list[str] | str | Any], checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
     """
     Kiểm tra trường compatile brand
 
     :param exiftool_metadata: Metadata lấy được từ exiftool
     :type exiftool_metadata: dict[str, list[str] | str |  Any]
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
     :return: Số điểm nghi ngờ
     :rtype: int
     """
@@ -286,10 +302,12 @@ def check_compatible_brands(exiftool_metadata: dict[str, list[str] | str | Any])
         if "mp41" in exiftool_metadata["CompatibleBrands"]:
             print("=> Nghi vấn sửa đổi hạ cấp compatible brands!")
             SCORE += 1
+            checklist["software"]["compatible_brands"][0] = True
 
         if "iso2" in exiftool_metadata["CompatibleBrands"] or "avc1" in exiftool_metadata["CompatibleBrands"]:
             print("=> compatible brands được chuẩn hóa, có thể đã đi qua công cụ chỉnh sửa nào đó!")
             SCORE += 1
+            checklist["software"]["compatible_brands"][0] = True
 
         # Trường họp qt chỉ xuất hiện khi video qua hệ máy apple
         # xác định hệ máy qua 2 tag Make hoặc Author trong metadata
@@ -297,6 +315,7 @@ def check_compatible_brands(exiftool_metadata: dict[str, list[str] | str | Any])
         if "qt" in exiftool_metadata["CompatibleBrands"] and maker_info.find("apple") == -1:
             print("=> Chắc chắn đã có chỉnh sửa do có qt nhưng hệ máy không phải của apple!")
             SCORE += 1
+            checklist["software"]["compatible_brands"][0] = True
 
         if "dash" in exiftool_metadata["CompatibleBrands"] or "iso6" in exiftool_metadata["CompatibleBrands"]:
             print("Có vẻ video được tải từ các trang như facebook, youtube về!")
@@ -308,12 +327,14 @@ def check_compatible_brands(exiftool_metadata: dict[str, list[str] | str | Any])
         return 0
     
 
-def check_for_encoder(exiftool_metadata: dict[str, Any]) -> int:
+def check_for_encoder(exiftool_metadata: dict[str, Any], checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
     """
     Kiểm tra xem có encoder không?
 
     :param exiftool_metadata: Metadata lấy được từ 
     :type exiftool_metadata: dict[str, Any]
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
     :return: Có tồn tại trả về 1, ngược lại thì 0
     :rtype: int
     """
@@ -322,6 +343,7 @@ def check_for_encoder(exiftool_metadata: dict[str, Any]) -> int:
         if "Encoder" in exiftool_metadata:
             print("Phát hiện có Encoder => có chỉnh sửa")
             print(f"Encoder đó là: {exiftool_metadata['Encoder']}")
+            checklist["software"]["have_encoder"][0] = True
             return 1
         
         print("Không thấy encoder")
@@ -332,7 +354,7 @@ def check_for_encoder(exiftool_metadata: dict[str, Any]) -> int:
         return 0
     
 
-def check_mvhd_timescale(timescale: int) -> int:
+def check_mvhd_timescale(timescale: int, checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
     """
     Kiểm tra timescale trong hộp mvhd để tìm kiếm dấu 
     vết chỉnh sửa
@@ -343,6 +365,8 @@ def check_mvhd_timescale(timescale: int) -> int:
     
     :param timescale: Timescale của box mvhd
     :type timescale: int
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
     :return: Có tồn tại trả về 1, ngược lại thì 0
     :rtype: int
     """
@@ -357,6 +381,7 @@ def check_mvhd_timescale(timescale: int) -> int:
 
         if timescale == 1000:
             print("Timescale = 1000, rất có thể video đã bị render/mux bởi các công cụ chỉnh sửa!")
+            checklist["software"]["mvhd_timescale"][0] = True
             return 1
 
         print(f"Timescale ở mvhd là {timescale}, có vẻ an toàn")
@@ -367,13 +392,15 @@ def check_mvhd_timescale(timescale: int) -> int:
         return 0
     
 
-def check_media_language(exiftool_metadata: dict[str, Any]) -> int:
+def check_media_language(exiftool_metadata: dict[str, Any], checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
     """
     Kiểm tra sự tồn tại của trường MediaLanguageCode
     trong metadata lấy từ exiftool
 
     :param exiftool_metadata: Metadata lấy bằng exiftool
     :type exiftool_metadata: dict[str, Any]
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
     :return: Có tồn tại trả về 1, ngược lại thì 0
     :rtype: int
     """
@@ -381,6 +408,7 @@ def check_media_language(exiftool_metadata: dict[str, Any]) -> int:
     try:
         if "MediaLanguageCode" in exiftool_metadata:
             print("Phát hiện sự tồn tại của trường MediaLanguageCode!")
+            checklist["software"]["media_language"][0] = True
             return 1
 
         return 0

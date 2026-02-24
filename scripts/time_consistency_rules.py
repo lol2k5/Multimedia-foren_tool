@@ -5,12 +5,14 @@ from typing import Any
 from integrity_rules import is_fragment
 
 
-def check_time_consistency(metadata: defaultdict[str, defaultdict | list | str | int]) -> int:
+def check_time_consistency(metadata: defaultdict[str, defaultdict | list | str | int], checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
     """
     Hàm tổng hợp số điểm từ luật liên quan tới thời gian
 
     :param metadata: Metadata của file
     :type metadata: defaultdict[str, defaultdict  |  list  |  str  |  int]
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
     :return: Số điểm nghi ngờ
     :rtype: int
     """
@@ -29,7 +31,8 @@ def check_time_consistency(metadata: defaultdict[str, defaultdict | list | str |
         
         # Thực hiện lấy creation time và modification time của các hộp
         # Sẽ được viết tắt là c_time và m_time
-        mvhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time = extract_c_n_m_time(metadata)
+        if not checklist["integrity"]["is_fragment"]:
+            mvhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time = extract_c_n_m_time(metadata)
         
         # Thực hiện lấy duration từ hộp mvhd
         mvhd_duration = metadata["moov"]["mvhd"]["duration"]
@@ -46,11 +49,11 @@ def check_time_consistency(metadata: defaultdict[str, defaultdict | list | str |
         # print(mdhd_c_n_m_time)
 
         FINAL_SCORE = 0
-        if not is_fragment(metadata):
-            FINAL_SCORE += check_c_n_m_in_each_box(mvhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time)
-            FINAL_SCORE += cross_check_c_n_m(mvhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time)
+        if not checklist["integrity"]["is_fragment"]:
+            FINAL_SCORE += check_c_n_m_in_each_box(mvhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time, checklist)
+            FINAL_SCORE += cross_check_c_n_m(mvhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time, checklist)
         if duration_samples != None:
-            FINAL_SCORE += compare_mvhd_and_duration_samples(mvhd_duration, duration_samples, mvhd_timescale)
+            FINAL_SCORE += compare_mvhd_and_duration_samples(mvhd_duration, duration_samples, mvhd_timescale, checklist)
 
         return FINAL_SCORE
     
@@ -128,7 +131,7 @@ def assign_c_n_m_to_var(trak_type: str, current_var: defaultdict[str, list | Any
         print_exc()
 
 
-def check_c_n_m_in_each_box(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]], mdhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]]) -> int:
+def check_c_n_m_in_each_box(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]], mdhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]], checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
     """
     Thực hiện so sánh c_time và m_time trên từng hộp
 
@@ -138,6 +141,8 @@ def check_c_n_m_in_each_box(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: d
     :type tkhd_c_n_m_time: defaultdict[str, tuple[datetime]  |  list[tuple[datetime]]]
     :param mdhd_c_n_m_time: c_time và m_time trên các hộp mdhd
     :type mdhd_c_n_m_time: defaultdict[str, tuple[datetime]  |  list[tuple[datetime]]]
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
     :return: Số điểm nghi ngờ
     :rtype: int
     """
@@ -147,35 +152,35 @@ def check_c_n_m_in_each_box(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: d
         TOTAL_SCORE = 0
 
         print("Kiểm tra hộp mvdh!")
-        TOTAL_SCORE += compare_c_n_m_in_the_same_box(mvhd_c_n_m_time)
+        TOTAL_SCORE += compare_c_n_m_in_the_same_box(mvhd_c_n_m_time, checklist)
 
         print("Kiểm tra các hộp vide ở tkhd và mvhd!")
         trak_type = "vide"
         if isinstance(tkhd_c_n_m_time[trak_type], list):
             for vide_tkhd_time in tkhd_c_n_m_time[trak_type]:
-                TOTAL_SCORE += compare_c_n_m_in_the_same_box(vide_tkhd_time)
+                TOTAL_SCORE += compare_c_n_m_in_the_same_box(vide_tkhd_time, checklist)
         elif tkhd_c_n_m_time[trak_type] != None:
-            TOTAL_SCORE += compare_c_n_m_in_the_same_box(tkhd_c_n_m_time[trak_type])
+            TOTAL_SCORE += compare_c_n_m_in_the_same_box(tkhd_c_n_m_time[trak_type], checklist)
 
         if isinstance(mdhd_c_n_m_time[trak_type], list):
             for vide_mdhd_time in mdhd_c_n_m_time[trak_type]:
-                TOTAL_SCORE += compare_c_n_m_in_the_same_box(vide_mdhd_time)
+                TOTAL_SCORE += compare_c_n_m_in_the_same_box(vide_mdhd_time, checklist)
         elif mdhd_c_n_m_time[trak_type] != None:
-            TOTAL_SCORE += compare_c_n_m_in_the_same_box(mdhd_c_n_m_time[trak_type])
+            TOTAL_SCORE += compare_c_n_m_in_the_same_box(mdhd_c_n_m_time[trak_type], checklist)
 
         print("Kiểm tra các hộp soun ở tkhd và mvhd!")
         trak_type = "soun"
         if isinstance(tkhd_c_n_m_time[trak_type], list):
             for vide_tkhd_time in tkhd_c_n_m_time[trak_type]:
-                TOTAL_SCORE += compare_c_n_m_in_the_same_box(vide_tkhd_time)
+                TOTAL_SCORE += compare_c_n_m_in_the_same_box(vide_tkhd_time, checklist)
         elif tkhd_c_n_m_time[trak_type] != None:
-            TOTAL_SCORE += compare_c_n_m_in_the_same_box(tkhd_c_n_m_time[trak_type])
+            TOTAL_SCORE += compare_c_n_m_in_the_same_box(tkhd_c_n_m_time[trak_type], checklist)
 
         if isinstance(mdhd_c_n_m_time[trak_type], list):
             for vide_mdhd_time in mdhd_c_n_m_time[trak_type]:
-                TOTAL_SCORE += compare_c_n_m_in_the_same_box(vide_mdhd_time)
+                TOTAL_SCORE += compare_c_n_m_in_the_same_box(vide_mdhd_time, checklist)
         elif mdhd_c_n_m_time[trak_type] != None:
-            TOTAL_SCORE += compare_c_n_m_in_the_same_box(mdhd_c_n_m_time[trak_type])
+            TOTAL_SCORE += compare_c_n_m_in_the_same_box(mdhd_c_n_m_time[trak_type], checklist)
 
         return TOTAL_SCORE
 
@@ -184,12 +189,14 @@ def check_c_n_m_in_each_box(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: d
         return 0
 
 
-def compare_c_n_m_in_the_same_box(c_n_m: tuple[datetime]) -> int:
+def compare_c_n_m_in_the_same_box(c_n_m: tuple[datetime], checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
     """
     Kiểm tra c_time và m_time trên cùng 1 hộp
 
     :param c_n_m: c_time và m_time của hộp đó
     :type c_n_m: tuple[datetime]
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
     :return: Số điểm nghi ngờ
     :rtype: int
     """
@@ -209,6 +216,7 @@ def compare_c_n_m_in_the_same_box(c_n_m: tuple[datetime]) -> int:
                 print("c_time < m_time? Vô lý!!!")
                 SCORE += 1
             print(f"Chênh lệch: {(c_n_m[0] - c_n_m[1]).total_seconds()}")
+            checklist["time_consistency"]["c_n_m_time_in_same_box"][0] = True
         else:
             print("c_time sấp xỉ m_time, an toàn")
 
@@ -219,7 +227,7 @@ def compare_c_n_m_in_the_same_box(c_n_m: tuple[datetime]) -> int:
         return 0
     
 
-def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]], mdhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]]) -> int:
+def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]], mdhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]], checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
     """
     Hàm thực hiện kiểm tra chéo các hộp với nhau
     * Sau nghiên cứu phát hiện các công cụ thay đổi được mvhd
@@ -231,6 +239,8 @@ def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: default
     :type tkhd_c_n_m_time: defaultdict[str, tuple[datetime]  |  list[tuple[datetime]]]
     :param mdhd_c_n_m_time: c_time và m_time trên các hộp mdhd
     :type mdhd_c_n_m_time: defaultdict[str, tuple[datetime]  |  list[tuple[datetime]]]
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
     :return: Số điểm nghi ngờ
     :rtype: int
     """
@@ -260,12 +270,14 @@ def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: default
                 if (mvhd_c_n_m_time[0] - vide_tkhd_time[0]).total_seconds() > THRESHOLD:
                     print("1 trong các vide tkhd có nghi vấn bị sửa đổi, hoặc là có thay đổi ở mvhd, có dấu hiệu bị đóng gói lại")
                     SCORE += 1
+                    checklist["time_consistency"]["cross_check_c_n_m"]["mvhd_and_tkhd"][0] = True
                 else:
                     print("An toàn")
         elif tkhd_c_n_m_time[trak_type] != None:
             if (mvhd_c_n_m_time[0] - tkhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
                 print("Vide tkhd có nghi vấn bị sửa đổi, hoặc là có thay đổi ở mvhd, có dấu hiệu bị đóng gói lại")
                 SCORE += 1
+                checklist["time_consistency"]["cross_check_c_n_m"]["mvhd_and_tkhd"][0] = True
             else:
                 print("An toàn")
 
@@ -275,12 +287,14 @@ def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: default
                 if (mvhd_c_n_m_time[0] - soun_tkhd_time[0]).total_seconds() > THRESHOLD:
                     print("1 trong các soun tkhd có nghi vấn bị sửa đổi, hoặc là có thay đổi ở mvhd, có dấu hiệu bị đóng gói lại")
                     SCORE += 1
+                    checklist["time_consistency"]["cross_check_c_n_m"]["mvhd_and_tkhd"][0] = True
                 else:
                     print("An toàn")
         elif tkhd_c_n_m_time[trak_type] != None:
             if (mvhd_c_n_m_time[0] - tkhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
                 print("Soun tkhd có nghi vấn bị sửa đổi, hoặc là có thay đổi ở mvhd, có dấu hiệu bị đóng gói lại")
                 SCORE += 1
+                checklist["time_consistency"]["cross_check_c_n_m"]["mvhd_and_tkhd"][0] = True
             else:
                 print("An toàn")
 
@@ -301,12 +315,14 @@ def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: default
                 if (vide_tkhd_time[0] - vide_mdhd_time[0]).total_seconds() > THRESHOLD:
                     print("Có dấu hiệu của công cụ chỉnh sửa nhanh")
                     SCORE += 1
+                    checklist["time_consistency"]["cross_check_c_n_m"]["tkhd_and_mdhd"][0] = True
                 else:
                     print("An toàn")
         elif tkhd_c_n_m_time[trak_type] != None and mdhd_c_n_m_time[trak_type] != None:
             if (tkhd_c_n_m_time[trak_type][0] - mdhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
                 print("Có dấu hiệu của công cụ chỉnh sửa nhanh")
                 SCORE += 1
+                checklist["time_consistency"]["cross_check_c_n_m"]["tkhd_and_mdhd"][0] = True
             else:
                 print("An toàn")
 
@@ -316,12 +332,14 @@ def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: default
                 if (soun_tkhd_time[0] - soun_mdhd_time[0]).total_seconds() > THRESHOLD:
                     print("Có dấu hiệu của công cụ chỉnh sửa nhanh")
                     SCORE += 1
+                    checklist["time_consistency"]["cross_check_c_n_m"]["tkhd_and_mdhd"][0] = True
                 else:
                     print("An toàn")
         elif tkhd_c_n_m_time[trak_type] != None and mdhd_c_n_m_time[trak_type] != None:
             if (tkhd_c_n_m_time[trak_type][0] - mdhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
                 print("Có dấu hiệu của công cụ chỉnh sửa nhanh")
                 SCORE += 1
+                checklist["time_consistency"]["cross_check_c_n_m"]["tkhd_and_mdhd"][0] = True
             else:
                 print("An toàn")
 
@@ -340,12 +358,14 @@ def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: default
                 if (mvhd_c_n_m_time[0] - vide_mdhd_time[0]).total_seconds() > THRESHOLD:
                     print("1 trong các vide mdhd có nghi vấn bị sửa đổi, hoặc là có thay đổi ở mvhd")
                     SCORE += 1
+                    checklist["time_consistency"]["cross_check_c_n_m"]["mvhd_and_mdhd"][0] = True
                 else:
                     print("An toàn")
         elif mdhd_c_n_m_time[trak_type] != None:
             if (mvhd_c_n_m_time[0] - mdhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
                 print("Vide mdhd có nghi vấn bị sửa đổi, hoặc là có thay đổi ở mvhd")
                 SCORE += 1
+                checklist["time_consistency"]["cross_check_c_n_m"]["mvhd_and_mdhd"][0] = True
             else:
                 print("An toàn")
 
@@ -355,12 +375,14 @@ def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: default
                 if (mvhd_c_n_m_time[0] - soun_mdhd_time[0]).total_seconds() > THRESHOLD:
                     print("1 trong các soun mdhd có nghi vấn bị sửa đổi")
                     SCORE += 1
+                    checklist["time_consistency"]["cross_check_c_n_m"]["mvhd_and_mdhd"][0] = True
                 else:
                     print("An toàn")
         elif mdhd_c_n_m_time[trak_type] != None:
             if (mvhd_c_n_m_time[0] - mdhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
                 print("Soun mdhd có nghi vấn bị sửa đổi")
                 SCORE += 1
+                checklist["time_consistency"]["cross_check_c_n_m"]["mvhd_and_mdhd"][0] = True
             else:
                 print("An toàn")
 
@@ -386,7 +408,25 @@ def extract_total_duration_sample(metadata: defaultdict[str, defaultdict | list 
         total_duration: defaultdict[str, int | list[int]] = defaultdict(defaultdict)
         
         # Thực hiện khai thác mỗi box trak
-        for trak_box in metadata["moov"]["trak"]:
+        if isinstance(metadata["moov"]["trak"], list):
+            for trak_box in metadata["moov"]["trak"]:
+                trak_type = trak_box["mdia"]["hdlr"]["handler_type"]
+                timescale = trak_box["mdia"]["mdhd"]["timescale"]
+                temp = 0
+
+                # Lây entrie ra và thực hiện tính tổng
+                for entrie in trak_box["mdia"]["minf"]["stbl"]["stts"]["entries"]:
+                    temp += entrie["sample_duration"] * entrie["sample_count"]
+
+                # Tính xong thì thực hiện thêm chúng vào biến trả về
+                if trak_type in total_duration:
+                    if not isinstance(total_duration[trak_type], list):
+                        total_duration[trak_type] = [total_duration[trak_type]]
+                    total_duration[trak_type].append(temp / timescale)
+                else:
+                    total_duration[trak_type] = temp / timescale
+        else:
+            trak_box = metadata["moov"]["trak"]
             trak_type = trak_box["mdia"]["hdlr"]["handler_type"]
             timescale = trak_box["mdia"]["mdhd"]["timescale"]
             temp = 0
@@ -394,7 +434,7 @@ def extract_total_duration_sample(metadata: defaultdict[str, defaultdict | list 
             # Lây entrie ra và thực hiện tính tổng
             for entrie in trak_box["mdia"]["minf"]["stbl"]["stts"]["entries"]:
                 temp += entrie["sample_duration"] * entrie["sample_count"]
-
+            
             # Tính xong thì thực hiện thêm chúng vào biến trả về
             if trak_type in total_duration:
                 if not isinstance(total_duration[trak_type], list):
@@ -410,7 +450,7 @@ def extract_total_duration_sample(metadata: defaultdict[str, defaultdict | list 
         return None
     
 
-def compare_mvhd_and_duration_samples(mvhd_duration: int, duration_samples: defaultdict[str, int | list[int]], timescale: int) -> int:
+def compare_mvhd_and_duration_samples(mvhd_duration: int, duration_samples: defaultdict[str, int | list[int]], timescale: int, checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
     """
     So sánh duration của mvhd và tổng duration của từng entrie trong box stts 
     của từng box trak
@@ -421,6 +461,8 @@ def compare_mvhd_and_duration_samples(mvhd_duration: int, duration_samples: defa
     :type duration_samples: defaultdict[str, int  |  list[int]]
     :param timescale: Timescale của video
     :type timescale: int
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
     :return: Tổng điểm
     :rtype: int
     """
@@ -445,11 +487,13 @@ def compare_mvhd_and_duration_samples(mvhd_duration: int, duration_samples: defa
                     if diff > 1.5:
                         print(f"1 box loại {trak_type} có vấn đề, có dấu hiệu cắt xén ẩu (Truncated/Trimmed)")
                         SCORE += 1
+                        checklist["time_consistency"]["duration_samples"][0] = True
                     
                     # Nếu cách biệt trong khoảng 0.5 đến gần 1.5, có thể do điện thoại lag nên bị vậy
                     elif diff > 0.5:
                         print(f"1 box loại {trak_type} có thể có vấn đề, có thể bị cắt xén ẩu") 
                         SCORE += 1
+                        checklist["time_consistency"]["duration_samples"][0] = True
                     
                     # Trường hợp còn lại thì là không có vấn đề gì
                     else:
@@ -462,9 +506,11 @@ def compare_mvhd_and_duration_samples(mvhd_duration: int, duration_samples: defa
                 if diff > 1.5:
                     print(f"Box loại {trak_type} có vấn đề, có dấu hiệu cắt xén ẩu (Truncated/Trimmed)")
                     SCORE += 1
+                    checklist["time_consistency"]["duration_samples"][0] = True
                 elif diff > 0.5:
                     print(f"Box loại {trak_type} có thể có vấn đề, có thể bị cắt xén ẩu") 
                     SCORE += 1
+                    checklist["time_consistency"]["duration_samples"][0] = True
                 else:
                     print(f"Box loại {trak_type} an toàn!")
                 print(f"Lệch khoảng {diff} giây")

@@ -5,7 +5,7 @@ from collections import defaultdict
 from typing import Any
 
 
-def check_integrity(file_path: str, metadata: defaultdict[str, defaultdict | list | str | int]) -> int:
+def check_integrity(file_path: str, metadata: defaultdict[str, defaultdict | list | str | int], checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
     """
     Hàm tổng hợp số điểm từ luật liên quan tới tính toàn vẹn
 
@@ -13,6 +13,8 @@ def check_integrity(file_path: str, metadata: defaultdict[str, defaultdict | lis
     :type file_path: str
     :param metadata: Metadata của file đó
     :type metadata: defaultdict[str, defaultdict  |  list  |  str  |  int]
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
     :return: Tổng số điểm
     :rtype: int  
     """
@@ -24,10 +26,10 @@ def check_integrity(file_path: str, metadata: defaultdict[str, defaultdict | lis
         print("SHA256 hash:", sha256_check(file_path))
 
         FINAL_SCORE = 0
-        FINAL_SCORE += check_trak_integrity(metadata)
-        FINAL_SCORE += check_moov_and_mdat_offset(file_path)
-        FINAL_SCORE += is_fragment(metadata)
-        FINAL_SCORE += check_box_min_size(metadata)
+        FINAL_SCORE += check_trak_integrity(metadata, checklist)
+        FINAL_SCORE += check_moov_and_mdat_offset(file_path, checklist)
+        FINAL_SCORE += is_fragment(metadata, checklist)
+        FINAL_SCORE += check_box_min_size(metadata, checklist)
 
         return FINAL_SCORE
 
@@ -88,12 +90,14 @@ def sha256_check(file_path: str) -> str | None:
         return None
 
 
-def check_trak_integrity(metadata: defaultdict[str, defaultdict | list | str | int]) -> int:
+def check_trak_integrity(metadata: defaultdict[str, defaultdict | list | str | int], checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
     """
     Hàm kiểm tra tính toàn vẹn của các box trak
     
     :param metadata: metadata của file
     :type metadata: defaultdict[str, defaultdict | list | str | int]
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
     :return: Số điểm nghi ngờ
     :rtype: int
     """
@@ -103,13 +107,13 @@ def check_trak_integrity(metadata: defaultdict[str, defaultdict | list | str | i
 
         # Nếu chỉ có 1 box, kiểm tra nó luôn
         if not isinstance(metadata["moov"]["trak"], list):
-            TOTAL_SCORE += check_trak_box(metadata["moov"]["trak"])
+            TOTAL_SCORE += check_trak_box(metadata["moov"]["trak"], checklist)
 
         # Nếu có nhiều hơn 1, lướt qua từng box trak
         else:
             # Làm tương tự như trên với từng box
             for trak_box in metadata["moov"]["trak"]:
-                TOTAL_SCORE += check_trak_box(trak_box)
+                TOTAL_SCORE += check_trak_box(trak_box, checklist)
 
         return TOTAL_SCORE
     
@@ -118,12 +122,14 @@ def check_trak_integrity(metadata: defaultdict[str, defaultdict | list | str | i
         return 0
 
 
-def check_trak_box(trak_box: defaultdict[Any]) -> int:
+def check_trak_box(trak_box: defaultdict[Any], checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
     """
     Kiểm tra tính toàn vẹn của 1 box trak
     
     :param trak_box: box trak
     :type trak_box: defaultdict[Any]
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
     :return: Số điểm nghi ngờ
     :rtype: int
     """
@@ -136,11 +142,12 @@ def check_trak_box(trak_box: defaultdict[Any]) -> int:
         if "stsz" not in trak_box["mdia"]["minf"]["stbl"]:
             print("Không có box stsz?")
             SCORE += 1
+            checklist["trak_integrity"]["no_stsz_box"][0] = True
         
         # Nếu thành công thì sang kiểm tra box mdia trong nó
         else:
             box_type = trak_box["mdia"]["hdlr"]["handler_type"]
-            SCORE += check_mdia_integrity(trak_box["mdia"], box_type)
+            SCORE += check_mdia_integrity(trak_box["mdia"], box_type, checklist)
 
         return SCORE
 
@@ -167,7 +174,7 @@ def traks_quantity(metadata: defaultdict[str, defaultdict | list | str | int]) -
         return 0
 
 
-def check_mdia_integrity(mdia_box: defaultdict[Any], box_type: str) -> int:
+def check_mdia_integrity(mdia_box: defaultdict[Any], box_type: str, checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
     """
     Kiểm tra tính toàn vẹn box mdia con trong box trak
     
@@ -175,6 +182,8 @@ def check_mdia_integrity(mdia_box: defaultdict[Any], box_type: str) -> int:
     :type mdia_box: defaultdict[Any]
     :param box_type: Loại box trak
     :type box_type: str
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
     :return: Số điểm nghi ngờ
     :rtype: int
     """
@@ -187,12 +196,15 @@ def check_mdia_integrity(mdia_box: defaultdict[Any], box_type: str) -> int:
         if "mdhd" not in mdia_box:
             print("Không có box mdhd?")
             SCORE += 1
+            checklist["integrity"]["trak_integrity"]["no_mdhd_box"][0] = True
         if "hdlr" not in mdia_box:
             print("Không có box hdlr?")
             SCORE += 1
+            checklist["integrity"]["trak_integrity"]["no_hdlr_box"][0] = True
         if "minf" not in mdia_box:
             print("Không có box minf!!!")
             SCORE += 1
+            checklist["integrity"]["trak_integrity"]["no_minf_box"][0] = True
 
         # Nếu minf có tồn tại thì tiếp tục kiểm tra nó  
         else:
@@ -203,11 +215,13 @@ def check_mdia_integrity(mdia_box: defaultdict[Any], box_type: str) -> int:
             if header_to_check[box_type] not in minf_box:
                 print(f"Track loại {box_type} bị thiếu tiêu đề bắt buộc trong minf!")
                 SCORE += 1
+                checklist["integrity"]["trak_integrity"]["no_vmhd_smhd_header"][0] = True 
             
             # Trong dinf phải có dref 
             if "dref" not in minf_box["dinf"]:
                 print("Không có dref trong box dinf?")
                 SCORE += 1
+                checklist["integrity"]["trak_integrity"]["no_dref"][0] = True
             
             # Danh sách các box được liệt kê phải có trong stbl
             # Chúng là các bảng tra cứu
@@ -216,6 +230,7 @@ def check_mdia_integrity(mdia_box: defaultdict[Any], box_type: str) -> int:
             if not all_in_stbl:
                 print("Không tồn tại 1 hoặc nhiều trong các box stsd, stts, stsc, stsz, stco!")
                 SCORE += 1
+                checklist["integrity"]["trak_integrity"]["no_st-ist"][0] = True
             else:
                 print("Các box stsd, stts, stsc, stsz, stco đều tồn tại")
 
@@ -226,7 +241,7 @@ def check_mdia_integrity(mdia_box: defaultdict[Any], box_type: str) -> int:
         return 0
 
 
-def check_moov_and_mdat_offset(file_path: str) -> int:
+def check_moov_and_mdat_offset(file_path: str, checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
     """
     Kiểm tra tính toàn giữa 2 box moov và mdat 
     thông qua kiểm tra vị trí của chúng 
@@ -236,6 +251,8 @@ def check_moov_and_mdat_offset(file_path: str) -> int:
     
     :param file_path: Đường dẫn đến file cần kiểm tra
     :type file_path: str
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
     :return: Số điểm nghi ngờ
     :rtype: int
     """
@@ -255,6 +272,7 @@ def check_moov_and_mdat_offset(file_path: str) -> int:
         # => Có dấu hiệu đóng gói lại
         if moov_pos < mdat_pos:
             print("Có dấu hiệu của tái đóng gói")
+            checklist["integrity"]["moov_and_mdat_pos"][0] = True
             return 1
         else:
             return 0
@@ -269,7 +287,7 @@ def check_moov_and_mdat_offset(file_path: str) -> int:
         return 0
 
 
-def is_fragment(metadata: defaultdict[str, defaultdict | list | str | int]) -> int:
+def is_fragment(metadata: defaultdict[str, defaultdict | list | str | int], checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
     """
     Kiểm tra fragment thông qua sự xuất hiện của box moof
 
@@ -279,6 +297,8 @@ def is_fragment(metadata: defaultdict[str, defaultdict | list | str | int]) -> i
     
     :param metadata: Metadata của file
     :type metadata: defaultdict[str, defaultdict | list | str | int]
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
     :return: Số điểm nghi ngờ
     :rtype: int
     """
@@ -286,18 +306,23 @@ def is_fragment(metadata: defaultdict[str, defaultdict | list | str | int]) -> i
     try:
         if "moof" in metadata:
             print("Phát hiện phân mảnh")
+            checklist["integrity"]["is_fragment"][0] = True
             return 1
+        
         return 0
+    
     except Exception:
         return 0
 
 
-def check_box_min_size(metadata: defaultdict[str, defaultdict | list | str | int]) -> int:
+def check_box_min_size(metadata: defaultdict[str, defaultdict | list | str | int], checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
     """
     Kiểm tra xem các box có size nhỏ hơn size mà nó có thể có không
     
-    :param metadata: Metadata lọc được qua hàm extract_mp4_metadaa  
+    :param metadata: Metadata lọc được qua hàm extract_mp4_metadata  
     :type metadata: defaultdict[str, defaultdict | list | str | int]
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
     :return: Số điểm nghi ngờ
     :rtype: int
     """
@@ -315,18 +340,20 @@ def check_box_min_size(metadata: defaultdict[str, defaultdict | list | str | int
                         if get_min_size(key) > item["size"]:
                             print("Phát hiện box có độ lớn nhỏ hơn độ lớn min của loại này!")
                             SCORE += 1
+                            checklist["integrity"]["lower_than_min_size"][0] = True
                         # else:
                         #     print(f"Box loại {key} an toàn")
-                        SCORE += check_box_min_size(item)
+                        SCORE += check_box_min_size(item, checklist)
 
             # Nếu là defaultdict thì thực hiện kiểm tra và gọi đệ quy
             elif isinstance(value, defaultdict) and value != None:
                 if get_min_size(key) > value["size"]:
                     print("Phát hiện box có độ lớn nhỏ hơn độ lớn min của loại này!")
                     SCORE += 1
+                    checklist["integrity"]["lower_than_min_size"][0] = True
                 # else:
                 #     print(f"Box loại {key} an toàn")
-                SCORE += check_box_min_size(value)
+                SCORE += check_box_min_size(value, checklist)
     
         return SCORE
     

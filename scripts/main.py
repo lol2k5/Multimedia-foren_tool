@@ -1,47 +1,40 @@
-from misc import extract_mp4_metadata, print_metadata, print_metadata_box, find_box_pos, file_copy, extract_metadata_using_exiftool
-from integrity_rules import check_integrity, is_fragment
+from sys import argv
+from misc import extract_mp4_metadata, extract_metadata_using_exiftool
+from integrity_rules import check_integrity
 from time_consistency_rules import check_time_consistency
-from software_rules import caculate_timezone_through_GPS, extract_timezone_from_CreateDate
+from software_rules import check_software_tool
+from rules_checklist import MASTER_CHECKLIST
+from json import dumps
+from traceback import print_exc
 
 
 if __name__ == "__main__":
-    file_path = r"C:\Users\admin\Downloads\20260214_155046.mp4"
-    print("File:", file_path)
+    try:
+        if len(argv) < 2:
+            print("Làm ơn hãy truyền đường dẫn file vào!")
+            print(f"Cách dùng: python {argv[0]} đường_dẫn_đến_file")
+            exit(1)
 
-    metadata = extract_mp4_metadata(file_path)
-    exiftool_metadata = extract_metadata_using_exiftool(file_path)
-    # print("\nStructure:")
-    # print_metadata_box(metadata)
-    # print("\nMetadata:")
-    # print_metadata(metadata)
-    print_metadata(exiftool_metadata)
+        file_path = argv[1]
+        with open(file_path, "r") as f:
+            pass
 
-    # print(metadata["moov"]["mvhd"])
-    # print(metadata["moov"]["trak"][0]["tkhd"])
-    # print(metadata["moov"]["trak"][1]["tkhd"])
-    print(metadata["moov"]["trak"][0]["mdia"]["mdhd"])
-    print(metadata["moov"]["trak"][1]["mdia"]["mdhd"])
-    # print(metadata["moov"]["trak"][0]["mdia"]["minf"]["stbl"]["stts"])
+        print("File:", file_path)
 
-    # print("\nHashes: ")
-    # print("MD5 hash:", md5_check(file_path))
-    # print("SHA1 hash:", sha1_check(file_path))
-    # print("SHA256 hash:", sha256_check(file_path))
+        metadata = extract_mp4_metadata(file_path)
+        exiftool_metadata = extract_metadata_using_exiftool(file_path)
 
-    # print("\nKiểm tra tính toàn vẹn\n\n")
-    # print(check_integrity(file_path, metadata))
-    # print("\nKiểm tra liên quan tới thời gian\n\n")
-    # print(check_time_consistency(metadata))
+        NUM_OF_RULES = 0
+        NUM_OF_RULES += check_integrity(file_path, metadata, MASTER_CHECKLIST)
+        NUM_OF_RULES += check_time_consistency(metadata, MASTER_CHECKLIST)
+        NUM_OF_RULES += check_software_tool(exiftool_metadata, MASTER_CHECKLIST)
 
-    # print(find_box_pos(file_path, "moof"))
-    # print(check_trak_integrity(metadata))
-    # print(check_moov_and_mdat_offset(file_path))
-    # print(is_fragment(metadata))
-    # print(check_box_min_size(metadata))
+        print(f"\n\nSố luật đã vi phạm: {NUM_OF_RULES}")
+        print("Danh sách các loại luật vi phạm:")
+        print(dumps(MASTER_CHECKLIST, indent=2, default=str, ensure_ascii=False))
 
-    # file_copy(file_path, "video_samples")
-    # print("MD5 hash:", md5_check(file_path))
-    # print("MD5 hash:", md5_check(r"video_samples\D01_V_flat_move_0001.mp4"))
-
-    print(caculate_timezone_through_GPS(exiftool_metadata))
-    print(extract_timezone_from_CreateDate(exiftool_metadata))
+    except FileNotFoundError:
+        print("Không mở được file")
+    
+    except Exception:
+        print_exc()
