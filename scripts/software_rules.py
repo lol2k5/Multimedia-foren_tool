@@ -23,6 +23,10 @@ def check_software_tool(exiftool_metadata: dict[str, Any], checklist: dict[str, 
 
         if have_GPS(exiftool_metadata):
             FINAL_SCORE += check_timezone_difference(exiftool_metadata, checklist)
+        else:
+            FINAL_SCORE += 1
+            checklist["software"]["no_GPS"][0] = True
+
         FINAL_SCORE += check_major_brand(exiftool_metadata, checklist)
         FINAL_SCORE += check_compatible_brands(exiftool_metadata, checklist)
         FINAL_SCORE += check_for_encoder(exiftool_metadata, checklist)
@@ -85,42 +89,35 @@ def check_timezone_difference(exiftool_metadata: dict[str, Any], checklist: dict
         timezone_from_GPS = caculate_timezone_through_GPS(exiftool_metadata)
         timezone_from_CreateDates = extract_timezone_from_CreateDates(exiftool_metadata)
 
-        if timezone_from_GPS == -1:
+        # Kiểm tra xem có đủ điều kiện so sánh không
+        if timezone_from_GPS == None or timezone_from_CreateDates == None:
             return 0
 
         # Thực hiện so sánh
-        if timezone_from_CreateDates[0] == -1:
-            print("Không lấy được timezone từ CreateDate")
+        if timezone_from_GPS == timezone_from_CreateDates[0]:
+            print("Không có sự khác biệt!")
         else:
-            if timezone_from_GPS == timezone_from_CreateDates[0]:
-                print("Không có sự khác biệt!")
-            else:
-                print("Có sự khác biệt giữa timezone từ GPS và CreateDate!")
-                print(f"Chênh lệch: {abs(timezone_from_CreateDates[0] - timezone_from_GPS)}")
-                SCORE += 1
-                checklist["software"]["timezone"][0] = True
+            print("Có sự khác biệt giữa timezone từ GPS và CreateDate!")
+            print(f"Chênh lệch: {abs(timezone_from_CreateDates[0] - timezone_from_GPS)}")
+            SCORE += 1
+            checklist["software"]["timezone"][0] = True
 
-        if timezone_from_CreateDates[1] == -1:
-            print("Không lấy được timezone từ TrackCreateDate")
+        
+        if timezone_from_GPS == timezone_from_CreateDates[1]:
+            print("Không có sự khác biệt!")
         else:
-            if timezone_from_GPS == timezone_from_CreateDates[1]:
-                print("Không có sự khác biệt!")
-            else:
-                print("Có sự khác biệt giữa timezone từ GPS và TrackCreateDate!")
-                print(f"Chênh lệch: {abs(timezone_from_CreateDates[1] - timezone_from_GPS)}")
-                SCORE += 1
-                checklist["software"]["timezone"][0] = True
+            print("Có sự khác biệt giữa timezone từ GPS và TrackCreateDate!")
+            print(f"Chênh lệch: {abs(timezone_from_CreateDates[1] - timezone_from_GPS)}")
+            SCORE += 1
+            checklist["software"]["timezone"][0] = True
 
-        if timezone_from_CreateDates[2] == -1:
-            print("Không lấy được timezone từ MediaCreateDate")
+        if timezone_from_GPS == timezone_from_CreateDates[2]:
+            print("Không có sự khác biệt!")
         else:
-            if timezone_from_GPS == timezone_from_CreateDates[2]:
-                print("Không có sự khác biệt!")
-            else:
-                print("Có sự khác biệt giữa timezone từ GPS và MediaCreateDate!")
-                print(f"Chênh lệch: {abs(timezone_from_CreateDates[2] - timezone_from_GPS)}")
-                SCORE += 1
-                checklist["software"]["timezone"][0] = True
+            print("Có sự khác biệt giữa timezone từ GPS và MediaCreateDate!")
+            print(f"Chênh lệch: {abs(timezone_from_CreateDates[2] - timezone_from_GPS)}")
+            SCORE += 1
+            checklist["software"]["timezone"][0] = True
 
         return SCORE
 
@@ -129,7 +126,7 @@ def check_timezone_difference(exiftool_metadata: dict[str, Any], checklist: dict
         return 0
 
 
-def caculate_timezone_through_GPS(exiftool_metadata: dict[str, Any]) -> float:
+def caculate_timezone_through_GPS(exiftool_metadata: dict[str, Any]) -> float | None:
     """
     Tính timezone dạng giờ theo GPS
 
@@ -155,7 +152,7 @@ def caculate_timezone_through_GPS(exiftool_metadata: dict[str, Any]) -> float:
             latitude_in_list, longitude_in_list = temp[:3], temp[3:]
         else:
             print("Không thể lấy được timezone qua GPS")
-            return -1
+            return None
         
         # Tính kinh và vĩ độ    
         latitude = caculate_coordinate(latitude_in_list[0], latitude_in_list[1], latitude_in_list[2])
@@ -177,11 +174,11 @@ def caculate_timezone_through_GPS(exiftool_metadata: dict[str, Any]) -> float:
             return utc_offset 
         else:
             print("Không lấy được múi giờ qua GPS!")
-            return -1
+            return None
         
     except Exception:
         print_exc()
-        return -1
+        return None
     
 
 def caculate_coordinate(degree: int | float, minute: int | float, second: int | float) -> float:
@@ -201,7 +198,7 @@ def caculate_coordinate(degree: int | float, minute: int | float, second: int | 
     return degree + (minute / 60) + (second / 3600)
 
 
-def extract_timezone_from_CreateDates(exiftool_metadata: dict[str, Any]) -> tuple[float]:
+def extract_timezone_from_CreateDates(exiftool_metadata: dict[str, Any]) -> tuple[float] | None:
     """
     Trích xuất timezone dạng số giờ từ trường các trường CreateDate
 
@@ -233,7 +230,7 @@ def extract_timezone_from_CreateDates(exiftool_metadata: dict[str, Any]) -> tupl
     
     except Exception:
         print_exc()
-        return -1
+        return None
     
 
 def check_major_brand(exiftool_metadata: dict[str, str | Any], checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:

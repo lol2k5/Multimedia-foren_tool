@@ -54,7 +54,7 @@ MP4_BOX_MIN_SIZES = {
     'mfro': 12, # Movie Fragment Random Access Offset
     
     # 6. Metadata / Security
-    'meta': 12, 'keys': 12, 'ilst': 8, # Lưu ý: 'ilst' của Apple thường là 8, ISO đôi khi là 12. Để 8 cho an toàn.
+    'meta': 8, 'keys': 12, 'ilst': 8, # Lưu ý: 'ilst' của Apple thường là 8, ISO đôi khi là 12. Để 8 cho an toàn.
     'pssh': 12, # Protection System Specific Header (DRM)
     'elst': 12, # Edit List
 }
@@ -584,7 +584,9 @@ def get_min_size(box_type: str) -> int:
     """
 
     # Mặc định nếu không có trong từ điển thì để là 8
-    return MP4_BOX_MIN_SIZES.get(box_type, 8)
+    # Sau 1 thời gian, quyết định để là 0 vì box lạ này
+    # về lý thuyết không tồn tại trong cấu trúc file mp4?
+    return MP4_BOX_MIN_SIZES.get(box_type, 0)
 
 
 def file_copy(source_path: str, destination_path: str) -> None:
@@ -642,7 +644,7 @@ def extract_metadata_using_exiftool(file_path: str) -> dict[str, Any] | None:
 
     exiftool = environ.get("EXIFTOOL_PATH", r"exiftool\exiftool.exe")
     if not path.exists(exiftool):
-        print("Không tìm thấy đường dẫn của mp4dump")
+        print("Không tìm thấy đường dẫn của exiftool")
         return None
     
     try:
@@ -668,3 +670,24 @@ def extract_metadata_using_exiftool(file_path: str) -> dict[str, Any] | None:
     except Exception:
         print_exc()
         return None
+    
+
+def print_only_true_rules(checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> None:
+    """
+    Hàm chỉ in các luật đã vi phạm
+
+    :param checklist: Checklist hiện tại
+    :type checklist: dict[str, list[bool, str]  |  dict[str, list[bool, str]]]
+    """
+
+    try:
+        # Thực hiện duyệt
+        for rule_name in checklist:
+             # Đệ quy cho đến khi tìm được luật rồi mới in ra
+            if isinstance(checklist[rule_name], dict):
+                print_only_true_rules(checklist[rule_name])
+            elif checklist[rule_name][0]:
+                print(checklist[rule_name][1])
+
+    except Exception:
+        print_exc()

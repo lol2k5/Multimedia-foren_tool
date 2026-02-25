@@ -20,11 +20,6 @@ def check_integrity(file_path: str, metadata: defaultdict[str, defaultdict | lis
     """
 
     try:
-        print("Hashes: ")
-        print("MD5 hash:", md5_check(file_path))
-        print("SHA1 hash:", sha1_check(file_path))
-        print("SHA256 hash:", sha256_check(file_path))
-
         FINAL_SCORE = 0
         FINAL_SCORE += check_trak_integrity(metadata, checklist)
         FINAL_SCORE += check_moov_and_mdat_offset(file_path, checklist)
@@ -225,14 +220,15 @@ def check_mdia_integrity(mdia_box: defaultdict[Any], box_type: str, checklist: d
             
             # Danh sách các box được liệt kê phải có trong stbl
             # Chúng là các bảng tra cứu
-            box_to_check = ["stsd", "stts", "stsc", "stsz", "stco"]
-            all_in_stbl = all(box in minf_box["stbl"] for box in box_to_check)
+            box_to_check_1 = ["stsd", "stts", "stsc", "stsz"]
+            box_to_check_2 = ["stco", "co64"]
+            all_in_stbl = all(box in minf_box["stbl"] for box in box_to_check_1) and any(box in minf_box["stbl"] for box in box_to_check_2)
             if not all_in_stbl:
-                print("Không tồn tại 1 hoặc nhiều trong các box stsd, stts, stsc, stsz, stco!")
+                print("Không tồn tại 1 hoặc nhiều trong các box stsd, stts, stsc, stsz, stco (co64)!")
                 SCORE += 1
                 checklist["integrity"]["trak_integrity"]["no_st-ist"][0] = True
             else:
-                print("Các box stsd, stts, stsc, stsz, stco đều tồn tại")
+                print("Các box stsd, stts, stsc, stsz, stco (co64) đều tồn tại")
 
         return SCORE
 
@@ -338,7 +334,7 @@ def check_box_min_size(metadata: defaultdict[str, defaultdict | list | str | int
                     # Nếu nó là 1 box thì thực hiện kiểm tra
                     if isinstance(item, (defaultdict, list)):
                         if get_min_size(key) > item["size"]:
-                            print("Phát hiện box có độ lớn nhỏ hơn độ lớn min của loại này!")
+                            print(f"Phát hiện box {key} có độ lớn nhỏ hơn độ lớn min của loại này! ({item["size"]} < {get_min_size(key)})")
                             SCORE += 1
                             checklist["integrity"]["lower_than_min_size"][0] = True
                         # else:
@@ -348,7 +344,7 @@ def check_box_min_size(metadata: defaultdict[str, defaultdict | list | str | int
             # Nếu là defaultdict thì thực hiện kiểm tra và gọi đệ quy
             elif isinstance(value, defaultdict) and value != None:
                 if get_min_size(key) > value["size"]:
-                    print("Phát hiện box có độ lớn nhỏ hơn độ lớn min của loại này!")
+                    print(f"Phát hiện box {key} có độ lớn nhỏ hơn độ lớn min của loại này! ({value["size"]} < {get_min_size(key)})")
                     SCORE += 1
                     checklist["integrity"]["lower_than_min_size"][0] = True
                 # else:

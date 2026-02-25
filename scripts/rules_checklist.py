@@ -9,7 +9,7 @@ MASTER_CHECKLIST = {
             "no_minf_box": [False, "Không có box minf trong 1 hoặc nhiều box mdia."],
             "no_vmhd_smhd_header": [False, "Không có trường vmhd hoặc smhd phù hợp trong box minf."],
             "no_dref_box": [False, "Không có box dref trong 1 hoặc nhiều box dinf."],
-            "no_st-ist": [False, "Không tồn tại 1 hoặc nhiều trong các box stsd, stts, stsc, stsz, stco."]
+            "no_st-ist": [False, "Không tồn tại 1 hoặc nhiều trong các box stsd, stts, stsc, stsz, stco (co64)."]
         },
 
         "moov_and_mdat_pos": [False, "Box moov nằm trước mdat, có dấu hiệu đóng gói lại."],
@@ -28,6 +28,7 @@ MASTER_CHECKLIST = {
     },
 
     "software": {
+        "no_GPS": [False, "Video được tải từ trên mạng về hoặc bị chỉnh sửa loại bỏ metadata về GPS."],
         "timezone": [False, "Có sự khác nhau giữa timezone khi so sánh metadata về địa chí địa lý và thời điểm khởi tạo trong video."],
         "major_brand": [False, "Có thể có sửa đổi ở trường Major_brand."],
         "compatible_brands": [False, "Có thể có sửa đổi ở trường Compatible_brands."],
