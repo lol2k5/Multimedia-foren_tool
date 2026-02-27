@@ -31,7 +31,7 @@ def check_time_consistency(metadata: defaultdict[str, defaultdict | list | str |
         
         # Thực hiện lấy creation time và modification time của các hộp
         # Sẽ được viết tắt là c_time và m_time
-        if not checklist["integrity"]["is_fragment"]:
+        if not checklist["integrity"]["is_fragment"][0]:
             mvhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time = extract_c_n_m_time(metadata)
         
         # Thực hiện lấy duration từ hộp mvhd
@@ -44,14 +44,15 @@ def check_time_consistency(metadata: defaultdict[str, defaultdict | list | str |
         # vẫn còn
         duration_samples = extract_total_duration_sample(metadata)
             
-        # print(mvhd_c_n_m_time)
-        # print(tkhd_c_n_m_time)
-        # print(mdhd_c_n_m_time)
-
         FINAL_SCORE = 0
-        if not checklist["integrity"]["is_fragment"]:
+        if mvhd_c_n_m_time != None and tkhd_c_n_m_time != None and mdhd_c_n_m_time != None:
             FINAL_SCORE += check_c_n_m_in_each_box(mvhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time, checklist)
             FINAL_SCORE += cross_check_c_n_m(mvhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time, checklist)
+        else:
+            print("Không trích xuấ được thời gian ra khỏi các hộp")
+            FINAL_SCORE += 1
+            checklist["time_consistency"]["no_time"][0] = True
+
         if duration_samples != None:
             FINAL_SCORE += compare_mvhd_and_duration_samples(mvhd_duration, duration_samples, mvhd_timescale, checklist)
 
@@ -76,6 +77,10 @@ def extract_c_n_m_time(metadata: defaultdict[str, defaultdict | list | str | int
         mvhd_box = metadata["moov"]["mvhd"]
         trak_boxs = metadata["moov"]["trak"]
 
+        if mvhd_box["creation_time"] == None or mvhd_box["modification_time"] == None:
+            print("Không trích xuất được thời gian")
+            return None, None, None
+
         # Trong 1 container chỉ có 1 box mvhd
         mvhd_c_n_m_time: tuple[datetime] = (mvhd_box["creation_time"], mvhd_box["modification_time"])
 
@@ -98,7 +103,7 @@ def extract_c_n_m_time(metadata: defaultdict[str, defaultdict | list | str | int
 
     except:
         print_exc()
-        return None
+        return None, None, None
 
 
 def assign_c_n_m_to_var(trak_type: str, current_var: defaultdict[str, list | Any], c_time : datetime, m_time:datetime) -> None:

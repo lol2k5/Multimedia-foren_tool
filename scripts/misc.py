@@ -13,7 +13,6 @@ from os import path
 CHUNK_SIZE = 65536
 
 # Danh sách chứa độ lớn nhỏ nhất của từng box
-# Được tạo bởi gemini
 MP4_BOX_MIN_SIZES = {
     # --- Special Boxes ---
     'ftyp': 16, # 8 Header + 4 Major Brand + 4 Minor Version

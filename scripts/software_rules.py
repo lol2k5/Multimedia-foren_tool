@@ -21,11 +21,14 @@ def check_software_tool(exiftool_metadata: dict[str, Any], checklist: dict[str, 
     try:
         FINAL_SCORE = 0
 
-        if have_GPS(exiftool_metadata):
-            FINAL_SCORE += check_timezone_difference(exiftool_metadata, checklist)
+        if checklist["time_consistency"]["no_time"][0]:
+            pass
         else:
-            FINAL_SCORE += 1
-            checklist["software"]["no_GPS"][0] = True
+            if have_GPS(exiftool_metadata):
+                FINAL_SCORE += check_timezone_difference(exiftool_metadata, checklist)
+            else:
+                FINAL_SCORE += 1
+                checklist["software"]["no_GPS"][0] = True
 
         FINAL_SCORE += check_major_brand(exiftool_metadata, checklist)
         FINAL_SCORE += check_compatible_brands(exiftool_metadata, checklist)

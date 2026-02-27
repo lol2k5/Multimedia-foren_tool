@@ -18,6 +18,7 @@ MASTER_CHECKLIST = {
     },
 
     "time_consistency": {
+        "no_time": [False, "Không trích xuất được thời gian."],
         "c_n_m_time_in_same_box": [False, "Có box tồn tại sự khác biệt lớn giữa 2 trường creation time và modification time."],
         "cross_check_c_n_m": {
             "mvhd_and_tkhd": [False, "creation time giữa mvhd và tkhd có sự khác biệt, hoặc là có thay đổi ở mvhd, có dấu hiệu bị đóng gói lại."],
