@@ -35,6 +35,7 @@ def check_software_tool(exiftool_metadata: dict[str, Any], checklist: dict[str, 
         FINAL_SCORE += check_for_encoder(exiftool_metadata, checklist)
         FINAL_SCORE += check_mvhd_timescale(exiftool_metadata["TimeScale"], checklist)
         FINAL_SCORE += check_media_language(exiftool_metadata, checklist)
+        FINAL_SCORE += check_fps(exiftool_metadata, checklist)
 
         return FINAL_SCORE
     
@@ -413,6 +414,33 @@ def check_media_language(exiftool_metadata: dict[str, Any], checklist: dict[str,
 
         return 0
     
+    except Exception:
+        print_exc()
+        return 0
+
+
+def check_fps(exiftool_metadata: dict[str, Any], checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
+    """
+    Kiểm tra tính đáng nghi của trường fps (VideoFrameRate)
+
+    :param exiftool_metadata: Metadata lấy bằng exiftool
+    :type exiftool_metadata: dict[str, Any]
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
+    :return: Có tồn tại trả về 1, ngược lại thì 0
+    :rtype: int
+    """
+
+    try:
+        print(f"FPS của video này là: {exiftool_metadata["VideoFrameRate"]}")
+        if exiftool_metadata["VideoFrameRate"] % 1 == 0:
+            print("=> Có nghi vấn sửa đổi")
+            checklist["software"]["suspicious_fps"][0] = True
+            return 1
+        
+        print("=> Có vẻ an toàn")
+        return 0
+
     except Exception:
         print_exc()
         return 0

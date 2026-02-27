@@ -334,7 +334,7 @@ def check_box_min_size(metadata: defaultdict[str, defaultdict | list | str | int
                     # Nếu nó là 1 box thì thực hiện kiểm tra
                     if isinstance(item, (defaultdict, list)):
                         if get_min_size(key) > item["size"]:
-                            print(f"Phát hiện box {key} có độ lớn nhỏ hơn độ lớn min của loại này! ({item["size"]} < {get_min_size(key)})")
+                            print(f"Phát hiện box {key} có độ lớn nhỏ hơn độ lớn min của loại này! ({item['size']} < {get_min_size(key)})")
                             SCORE += 1
                             checklist["integrity"]["lower_than_min_size"][0] = True
                         # else:
@@ -344,7 +344,7 @@ def check_box_min_size(metadata: defaultdict[str, defaultdict | list | str | int
             # Nếu là defaultdict thì thực hiện kiểm tra và gọi đệ quy
             elif isinstance(value, defaultdict) and value != None:
                 if get_min_size(key) > value["size"]:
-                    print(f"Phát hiện box {key} có độ lớn nhỏ hơn độ lớn min của loại này! ({value["size"]} < {get_min_size(key)})")
+                    print(f"Phát hiện box {key} có độ lớn nhỏ hơn độ lớn min của loại này! ({value['size']} < {get_min_size(key)})")
                     SCORE += 1
                     checklist["integrity"]["lower_than_min_size"][0] = True
                 # else:

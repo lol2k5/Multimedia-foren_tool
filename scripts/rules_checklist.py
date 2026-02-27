@@ -35,6 +35,7 @@ MASTER_CHECKLIST = {
         "compatible_brands": [False, "Có thể có sửa đổi ở trường Compatible_brands."],
         "have_encoder": [False, "Phát hiện có trường Encoder, có dấu hiệu chỉnh sửa."],
         "mvhd_timescale": [False, "Phát hiện bất thường ở trường Timescale trong hộp mvhd, rất có thể video đã bị render/mux bởi các công cụ chỉnh sửa."],
-        "media_language": [False, "Có tồn tại trường media language."]
+        "media_language": [False, "Có tồn tại trường media language."],
+        "suspicious_fps": [False, "Nghi vấn bị chỉnh sửa fps."]
     }
 }
