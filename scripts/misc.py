@@ -248,7 +248,6 @@ def children_handling(children: dict[str, str | dict], name: str, parent: defaul
                 sub_name = sub_children.get("name")
                 children_handling(sub_children, sub_name, current_box)
 
-    
     except:
         print_exc()
 

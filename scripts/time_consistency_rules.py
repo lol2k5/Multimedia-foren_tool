@@ -2,17 +2,18 @@ from collections import defaultdict
 from datetime import datetime
 from traceback import print_exc
 from typing import Any
-from integrity_rules import is_fragment
 
 
-def check_time_consistency(metadata: defaultdict[str, defaultdict | list | str | int], checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
+def check_time_consistency(metadata: defaultdict[str, defaultdict | list | str | int], checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]], time_related: dict[str, Any]) -> int:
     """
     Hàm tổng hợp số điểm từ luật liên quan tới thời gian
 
     :param metadata: Metadata của file
     :type metadata: defaultdict[str, defaultdict  |  list  |  str  |  int]
-    :param checklist: checklist hiện tại
+    :param checklist: Checklist hiện tại
     :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
+    :param time_related: Trường thời gian tổng thể, để cho phân tích sau này
+    :type time_related: dict[str, Any]
     :return: Số điểm nghi ngờ
     :rtype: int
     """
@@ -33,6 +34,9 @@ def check_time_consistency(metadata: defaultdict[str, defaultdict | list | str |
         # Sẽ được viết tắt là c_time và m_time
         if not checklist["integrity"]["is_fragment"][0]:
             mvhd_c_n_m_time, tkhd_c_n_m_time, mdhd_c_n_m_time = extract_c_n_m_time(metadata)
+            time_related["MVHD_C_N_M_TIME"] = mvhd_c_n_m_time
+            time_related["TKHD_C_N_M_TIME"] = tkhd_c_n_m_time
+            time_related["MDHD_C_N_M_TIME"] = mdhd_c_n_m_time
         
         # Thực hiện lấy duration từ hộp mvhd
         mvhd_duration = metadata["moov"]["mvhd"]["duration"]
@@ -526,3 +530,49 @@ def compare_mvhd_and_duration_samples(mvhd_duration: int, duration_samples: defa
         print_exc()
         return 0
     
+
+def print_time_metadata(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]], mdhd_c_n_m_time: defaultdict[str, tuple[datetime] | list[tuple[datetime]]]) -> None:
+    """
+    In kết quả parse được qua tìm kiếm trên các box
+
+    :param mvhd_c_n_m_time: c_time và m_time trên hộp mvhd
+    :type mvhd_c_n_m_time: tuple[datetime]
+    :param tkhd_c_n_m_time: c_time và m_time trên các hộp tkhd
+    :type tkhd_c_n_m_time: defaultdict[str, tuple[datetime]  |  list[tuple[datetime]]]
+    :param mdhd_c_n_m_time: c_time và m_time trên các hộp mdhd
+    :type mdhd_c_n_m_time: defaultdict[str, tuple[datetime]  |  list[tuple[datetime]]]
+    """
+
+    try:
+        print("Thời gian lấy được từ hộp mvhd:")
+        print("    Creation Time:", str(mvhd_c_n_m_time[0]))
+        print("    Modification Time:", str(mvhd_c_n_m_time[1]))
+
+        print("Thời gian lấy được từ hộp tkhd")
+        for type_of_box in tkhd_c_n_m_time:
+            cur_type = tkhd_c_n_m_time[type_of_box]
+            if isinstance(cur_type, list):
+                print(f"Từ các hộp {type_of_box}:")
+                for box in cur_type:
+                    print("    Creation Time:", str(box[0]))
+                    print("    Modification Time:", str(box[1]))
+            else:
+                print(f"Từ hộp {type_of_box}:")
+                print("    Creation Time:", str(tkhd_c_n_m_time[type_of_box][0]))
+                print("    Modification Time:", str(tkhd_c_n_m_time[type_of_box][1]))
+
+        print("Thời gian lấy được từ hộp mdhd")
+        for type_of_box in mdhd_c_n_m_time:
+            cur_type = tkhd_c_n_m_time[type_of_box]
+            if isinstance(cur_type, list):
+                print(f"Từ các hộp {type_of_box}:")
+                for box in cur_type:
+                    print("    Creation Time:", str(box[0]))
+                    print("    Modification Time:", str(box[1]))
+            else:
+                print(f"Từ hộp {type_of_box}:")
+                print("    Creation Time:", str(tkhd_c_n_m_time[type_of_box][0]))
+                print("    Modification Time:", str(tkhd_c_n_m_time[type_of_box][1]))
+
+    except Exception:
+        print_exc()

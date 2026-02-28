@@ -25,7 +25,8 @@ MASTER_CHECKLIST = {
             "tkhd_and_mdhd": [False, "creation time giữa tkhd và mdhd có sự khác biệt, có dấu hiệu của công cụ chỉnh sửa nhanh."],
             "mvhd_and_mdhd": [False, "creation time giữa mvhd và mdhd có sự khác biệt, thay đổi ở mdhd, hoặc là ở mvhd."]
         },
-        "duration_samples_and_mvhd": [False, "Có cách biệt về duration giữa mvhd và 1 hoặc nhiều duration sample, có dấu hiệu cắt xén ẩu (Truncated/Trimmed)"]
+        "duration_samples_and_mvhd": [False, "Có cách biệt về duration giữa mvhd và 1 hoặc nhiều duration sample, có dấu hiệu cắt xén ẩu (Truncated/Trimmed)"],
+        "exiftool_time_discrepancy": [False, "Phát hiện sự không nhất quán giữa các trường thời gian do exiftool trích xuất, có dấu hiệu chỉnh sửa."]
     },
 
     "software": {
@@ -38,4 +39,11 @@ MASTER_CHECKLIST = {
         "media_language": [False, "Có tồn tại trường media language."],
         "suspicious_fps": [False, "Nghi vấn bị chỉnh sửa fps."]
     }
+}
+
+TIME_RELATED = {
+    "MVHD_C_N_M_TIME": None,
+    "TKHD_C_N_M_TIME": None,
+    "MDHD_C_N_M_TIME": None,
+    "EXIFTOOL_METADATA": None
 }
