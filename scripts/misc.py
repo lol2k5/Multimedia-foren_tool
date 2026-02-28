@@ -689,3 +689,15 @@ def print_only_true_rules(checklist: dict[str, list[bool, str] | dict[str, list[
 
     except Exception:
         print_exc()
+
+
+def print_v(string: str) -> None:
+    """
+    Hàm chỉ thực hiện in nếu có verbose
+
+    :param string: Sâu cần in
+    :type string: str
+    """
+
+    if environ["VERBOSE"]:
+        print(string)

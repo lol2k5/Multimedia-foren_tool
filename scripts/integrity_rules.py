@@ -1,4 +1,4 @@
-from misc import hash_check, find_box_pos, get_min_size
+from misc import hash_check, find_box_pos, get_min_size, print_v
 from hashlib import md5, sha1, sha256
 from traceback import print_exc
 from collections import defaultdict
@@ -135,7 +135,7 @@ def check_trak_box(trak_box: defaultdict[Any], checklist: dict[str, list[bool, s
         # Để kiểm tra thì ta kiểm tra sự tồn tại của box stsz,
         # chứa kích thước của từng khung hình
         if "stsz" not in trak_box["mdia"]["minf"]["stbl"]:
-            print("Không có box stsz?")
+            print_v("Không có box stsz?")
             SCORE += 1
             checklist["trak_integrity"]["no_stsz_box"][0] = True
         
@@ -189,15 +189,15 @@ def check_mdia_integrity(mdia_box: defaultdict[Any], box_type: str, checklist: d
         # Đầu tiên là kiểm tra sự tồn tại 3 hộp
         # mdhd, hdlr và minf
         if "mdhd" not in mdia_box:
-            print("Không có box mdhd?")
+            print_v("Không có box mdhd?")
             SCORE += 1
             checklist["integrity"]["trak_integrity"]["no_mdhd_box"][0] = True
         if "hdlr" not in mdia_box:
-            print("Không có box hdlr?")
+            print_v("Không có box hdlr?")
             SCORE += 1
             checklist["integrity"]["trak_integrity"]["no_hdlr_box"][0] = True
         if "minf" not in mdia_box:
-            print("Không có box minf!!!")
+            print_v("Không có box minf!!!")
             SCORE += 1
             checklist["integrity"]["trak_integrity"]["no_minf_box"][0] = True
 
@@ -208,13 +208,13 @@ def check_mdia_integrity(mdia_box: defaultdict[Any], box_type: str, checklist: d
             # Phải có header (vmhd hoặc smhd tùy loại trak)
             header_to_check = {"vide": "vmhd", "soun": "smhd"}
             if header_to_check[box_type] not in minf_box:
-                print(f"Track loại {box_type} bị thiếu tiêu đề bắt buộc trong minf!")
+                print_v(f"Track loại {box_type} bị thiếu tiêu đề bắt buộc trong minf!")
                 SCORE += 1
                 checklist["integrity"]["trak_integrity"]["no_vmhd_smhd_header"][0] = True 
             
             # Trong dinf phải có dref 
             if "dref" not in minf_box["dinf"]:
-                print("Không có dref trong box dinf?")
+                print_v("Không có dref trong box dinf?")
                 SCORE += 1
                 checklist["integrity"]["trak_integrity"]["no_dref"][0] = True
             
@@ -224,11 +224,11 @@ def check_mdia_integrity(mdia_box: defaultdict[Any], box_type: str, checklist: d
             box_to_check_2 = ["stco", "co64"]
             all_in_stbl = all(box in minf_box["stbl"] for box in box_to_check_1) and any(box in minf_box["stbl"] for box in box_to_check_2)
             if not all_in_stbl:
-                print("Không tồn tại 1 hoặc nhiều trong các box stsd, stts, stsc, stsz, stco (co64)!")
+                print_v("Không tồn tại 1 hoặc nhiều trong các box stsd, stts, stsc, stsz, stco (co64)!")
                 SCORE += 1
                 checklist["integrity"]["trak_integrity"]["no_st-ist"][0] = True
             else:
-                print("Các box stsd, stts, stsc, stsz, stco (co64) đều tồn tại")
+                print_v("Các box stsd, stts, stsc, stsz, stco (co64) đều tồn tại")
 
         return SCORE
 
@@ -267,7 +267,7 @@ def check_moov_and_mdat_offset(file_path: str, checklist: dict[str, list[bool, s
         # Nếu moov nằm trước mdat
         # => Có dấu hiệu đóng gói lại
         if moov_pos < mdat_pos:
-            print("Có dấu hiệu của tái đóng gói")
+            print_v("Có dấu hiệu của tái đóng gói")
             checklist["integrity"]["moov_and_mdat_pos"][0] = True
             return 1
         else:
@@ -301,7 +301,7 @@ def is_fragment(metadata: defaultdict[str, defaultdict | list | str | int], chec
     
     try:
         if "moof" in metadata:
-            print("Phát hiện phân mảnh")
+            print_v("Phát hiện phân mảnh")
             checklist["integrity"]["is_fragment"][0] = True
             return 1
         
@@ -334,7 +334,7 @@ def check_box_min_size(metadata: defaultdict[str, defaultdict | list | str | int
                     # Nếu nó là 1 box thì thực hiện kiểm tra
                     if isinstance(item, (defaultdict, list)):
                         if get_min_size(key) > item["size"]:
-                            print(f"Phát hiện box {key} có độ lớn nhỏ hơn độ lớn min của loại này! ({item['size']} < {get_min_size(key)})")
+                            print_v(f"Phát hiện box {key} có độ lớn nhỏ hơn độ lớn min của loại này! ({item['size']} < {get_min_size(key)})")
                             SCORE += 1
                             checklist["integrity"]["lower_than_min_size"][0] = True
                         # else:
@@ -344,7 +344,7 @@ def check_box_min_size(metadata: defaultdict[str, defaultdict | list | str | int
             # Nếu là defaultdict thì thực hiện kiểm tra và gọi đệ quy
             elif isinstance(value, defaultdict) and value != None:
                 if get_min_size(key) > value["size"]:
-                    print(f"Phát hiện box {key} có độ lớn nhỏ hơn độ lớn min của loại này! ({value['size']} < {get_min_size(key)})")
+                    print_v(f"Phát hiện box {key} có độ lớn nhỏ hơn độ lớn min của loại này! ({value['size']} < {get_min_size(key)})")
                     SCORE += 1
                     checklist["integrity"]["lower_than_min_size"][0] = True
                 # else:

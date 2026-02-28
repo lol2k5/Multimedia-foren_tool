@@ -1,4 +1,5 @@
-from sys import argv
+from click import Path, command, argument, option
+from os import environ 
 from misc import extract_mp4_metadata, extract_metadata_using_exiftool, print_only_true_rules
 from integrity_rules import check_integrity, md5_check, sha1_check, sha256_check
 from time_consistency_rules import check_time_consistency, print_time_metadata
@@ -7,22 +8,34 @@ from exiftool_time import check_exiftool_time, print_exiftool_time_metadata
 from rules_checklist import MASTER_CHECKLIST, TIME_RELATED
 from traceback import print_exc
 
+# Khai báo trước tránh bị lỗi
+environ["VERBOSE"] = ""
 
-if __name__ == "__main__":
+@command()
+@argument('file_path', type=Path(exists=True, dir_okay=False, readable=True))
+@option('--hash', '-h', 'show_hash', is_flag=True, help='In mã băm (MD5, SHA1, SHA256) của file.')
+@option('--time', '-t', 'show_time', is_flag=True, help='In chi tiết các trường thời gian trích xuất được.')
+@option('--verbose', '-v', 'verbose', is_flag=True, help='In verbose')
+def main(file_path: str, show_hash: bool, show_time: bool, verbose: bool) -> None:
+    """
+    Thực hiện giám định file video MP4 để tìm kiếm dấu hiệu chỉnh sửa.
+
+    FILE_PATH: Đường dẫn đến file video cần phân tích.
+    """
+
     try:
-        if len(argv) < 2:
-            print("Làm ơn hãy truyền đường dẫn file vào!")
-            print(f"Cách dùng: python {argv[0]} đường_dẫn_đến_file")
-            exit(1)
-
-        file_path = argv[1]
-        with open(file_path, "r") as f:
-            pass
-
         print("File:", file_path)
 
         metadata = extract_mp4_metadata(file_path)
         exiftool_metadata = extract_metadata_using_exiftool(file_path)
+
+        if metadata is None or exiftool_metadata is None:
+            print("Không thể trích xuất metadata, dừng phân tích.")
+            return
+
+        # Verbose
+        if verbose:
+            environ["VERBOSE"] = "T"
 
         NUM_OF_RULES = 0
         NUM_OF_RULES += check_integrity(file_path, metadata, MASTER_CHECKLIST)
@@ -31,19 +44,37 @@ if __name__ == "__main__":
         NUM_OF_RULES += check_exiftool_time(file_path, MASTER_CHECKLIST, TIME_RELATED)
 
 
-        print("\n\nMã băm: ")
-        print("MD5 hash:", md5_check(file_path))
-        print("SHA1 hash:", sha1_check(file_path))
-        print("SHA256 hash:", sha256_check(file_path))
-        print("\nTrường thời gian lấy được:\n")
-        print_time_metadata(TIME_RELATED["MVHD_C_N_M_TIME"], TIME_RELATED["TKHD_C_N_M_TIME"], TIME_RELATED["MDHD_C_N_M_TIME"])
-        print_exiftool_time_metadata(TIME_RELATED["EXIFTOOL_METADATA"])
-        print(f"\nSố lần vi phạm luật: {NUM_OF_RULES}")
+        print("\n\nKẾT QUẢ:")
+        # In hash nếu có cờ -h
+        if show_hash:
+            print("\n\nMã băm: ")
+            print("MD5 hash:", md5_check(file_path))
+            print("SHA1 hash:", sha1_check(file_path))
+            print("SHA256 hash:", sha256_check(file_path))
+
+        # In thời gian nếu có cờ -t
+        if show_time:
+            print("\n\nChi tiết các trường thời gian:")
+            if TIME_RELATED.get("MVHD_C_N_M_TIME"):
+                print("Thời gian lấy được qua phân tích trực tiếp file:")
+                print_time_metadata(TIME_RELATED["MVHD_C_N_M_TIME"], TIME_RELATED["TKHD_C_N_M_TIME"], TIME_RELATED["MDHD_C_N_M_TIME"])
+            if TIME_RELATED.get("EXIFTOOL_METADATA"):
+                print_exiftool_time_metadata(TIME_RELATED["EXIFTOOL_METADATA"])
+        
+        # Luôn luôn in luật
+        print(f"\n\nSố lần vi phạm luật: {NUM_OF_RULES}")
         print("Danh sách các loại luật vi phạm:")
         print_only_true_rules(MASTER_CHECKLIST)
 
     except FileNotFoundError:
-        print("Không mở được file")
+        # Mặc dù click đã xử lý lỗi này, nhưng vẫn để phòng
+        print("Không tìm thấy hoặc không mở được file.")
+        return
     
     except Exception:
         print_exc()
+        return
+
+
+if __name__ == "__main__":
+    main()

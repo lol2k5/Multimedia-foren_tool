@@ -1,3 +1,4 @@
+from misc import print_v
 from traceback import print_exc
 from subprocess import run
 from os import environ, path
@@ -33,7 +34,7 @@ def check_exiftool_time(file_path: str, checklist: dict[str, list[bool, str] | d
         # Thực hiện trích xuất
         metadata = extract_time_by_exiftool(file_path)
         if not metadata:
-            print("Không thể trích xuất metadata thời gian bằng exiftool.")
+            print_v("Không thể trích xuất metadata thời gian bằng exiftool.")
             return 0
 
         time_related["EXIFTOOL_METADATA"] = metadata
@@ -46,32 +47,32 @@ def check_exiftool_time(file_path: str, checklist: dict[str, list[bool, str] | d
 
         # Nếu không lấy được cái gì thì bỏ qua
         if not all_creation_dates and not all_modification_dates:
-            print("Không tìm thấy trường CreateDate và ModificationDate nào trong metadata của exiftool.")
+            print_v("Không tìm thấy trường CreateDate và ModificationDate nào trong metadata của exiftool.")
             return 0
 
         # Thưc hiện kiểm tra toàn bộ CreateDate
         if all_creation_dates:
             # Lấy thời gian giống nhau nhiều nhất
             most_common_date = max(set(all_creation_dates), key=all_creation_dates.count)
-            print(f"Mốc thời gian tạo (CreateDate) phổ biến nhất: {most_common_date}")
+            print_v(f"Mốc thời gian tạo (CreateDate) phổ biến nhất: {most_common_date}")
 
             # Thực hiện kiểm tra từng trường 1
             for group, dates in {'mvhd': time_data['mvhd_c'], 'tkhd': time_data['tkhd_c'], 'mdhd': time_data['mdhd_c']}.items():
                 for date in dates:
                     if abs((date - most_common_date).total_seconds()) > THRESHOLD_SECONDS:
-                        print(f"-> Phát hiện mốc thời gian tạo bất thường ở {group}: {date}")
+                        print_v(f"-> Phát hiện mốc thời gian tạo bất thường ở {group}: {date}")
                         SCORE += 1
                         checklist["time_consistency"]["exiftool_time_discrepancy"][0] = True
 
         # Làm tường tự như trên
         if all_modification_dates:
             most_common_date = max(set(all_modification_dates), key=all_creation_dates.count)
-            print(f"Mốc thời gian chỉnh sửa (ModificationDate) phổ biến nhất: {most_common_date}")
+            print_v(f"Mốc thời gian chỉnh sửa (ModificationDate) phổ biến nhất: {most_common_date}")
 
             for group, dates in {'mvhd': time_data['mvhd_m'], 'tkhd': time_data['tkhd_m'], 'mdhd': time_data['mdhd_m']}.items():
                 for date in dates:
                     if abs((date - most_common_date).total_seconds()) > THRESHOLD_SECONDS:
-                        print(f"=> Phát hiện mốc thời gian chỉnh sửa bất thường ở {group}: {date}")
+                        print_v(f"=> Phát hiện mốc thời gian chỉnh sửa bất thường ở {group}: {date}")
                         SCORE += 1
                         checklist["time_consistency"]["exiftool_time_discrepancy"][0] = True
 
