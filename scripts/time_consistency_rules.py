@@ -549,7 +549,7 @@ def print_time_metadata(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: defau
         print("    Creation Time:", str(mvhd_c_n_m_time[0]))
         print("    Modification Time:", str(mvhd_c_n_m_time[1]))
 
-        print("Thời gian lấy được từ hộp tkhd")
+        print("Thời gian lấy được từ hộp tkhd:")
         for type_of_box in tkhd_c_n_m_time:
             cur_type = tkhd_c_n_m_time[type_of_box]
             if isinstance(cur_type, list):
@@ -562,7 +562,7 @@ def print_time_metadata(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: defau
                 print("    Creation Time:", str(tkhd_c_n_m_time[type_of_box][0]))
                 print("    Modification Time:", str(tkhd_c_n_m_time[type_of_box][1]))
 
-        print("Thời gian lấy được từ hộp mdhd")
+        print("Thời gian lấy được từ hộp mdhd:")
         for type_of_box in mdhd_c_n_m_time:
             cur_type = tkhd_c_n_m_time[type_of_box]
             if isinstance(cur_type, list):

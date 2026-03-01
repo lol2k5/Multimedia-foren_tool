@@ -53,13 +53,15 @@ def main(file_path: str, show_hash: bool, show_time: bool, verbose: bool) -> Non
             print("SHA256 hash:", sha256_check(file_path))
 
         # In thời gian nếu có cờ -t
-        if show_time:
+        if show_time and not MASTER_CHECKLIST["time_consistency"]["no_time"][0]:
             print("\n\nChi tiết các trường thời gian:")
             if TIME_RELATED.get("MVHD_C_N_M_TIME"):
                 print("Thời gian lấy được qua phân tích trực tiếp file:")
                 print_time_metadata(TIME_RELATED["MVHD_C_N_M_TIME"], TIME_RELATED["TKHD_C_N_M_TIME"], TIME_RELATED["MDHD_C_N_M_TIME"])
             if TIME_RELATED.get("EXIFTOOL_METADATA"):
                 print_exiftool_time_metadata(TIME_RELATED["EXIFTOOL_METADATA"])
+        elif MASTER_CHECKLIST["time_consistency"]["no_time"][0]:
+            print("\n\nKhông thể in ra trường thời gian do không trích xuất được.")
         
         # Luôn luôn in luật
         print(f"\n\nSố lần vi phạm luật: {NUM_OF_RULES}")

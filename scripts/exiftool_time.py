@@ -26,6 +26,10 @@ def check_exiftool_time(file_path: str, checklist: dict[str, list[bool, str] | d
     :rtype: int
     """
 
+    if checklist["time_consistency"]["no_time"][0]:
+        print_v("Từ chối trích xuất do không thể tìm thấy thông tin về thời gian tại các hộp")
+        return 0
+
     try:
         SCORE = 0
         # Ngưỡng cho phép chênh lệch giữa các mốc thời gian (giây)
@@ -41,13 +45,44 @@ def check_exiftool_time(file_path: str, checklist: dict[str, list[bool, str] | d
 
         # Thực hiện chuyển đổi sang dạng mà có thể kiểm tra dễ dàng hơn
         time_data = parse_output(metadata)
-        # Thực hiện tách riêng và kiểm tra c_date và m_date
+
+        # Kiểm tra c_time và m_time trên cùng 1 hộp, tương tự như trong time_consistency_rules
+        print_v("Kiểm tra các cặp c_time và m_time (Exiftool)")
+        
+        # QuickTime
+        print_v("Thực hiện kiểm tra tại Quick Time")
+        if time_data.get('mvhd_c') and time_data.get('mvhd_m'):
+            # Giả định rằng các cặp thời gian được trích xuất theo thứ tự
+            for c_time, m_time in zip(time_data['mvhd_c'], time_data['mvhd_m']):
+                # Cách kiểm tra i hệt cách mà kiểu tra c_time và m_time trên các hộp
+                if compare_c_n_m(c_time, m_time):
+                    SCORE += 1
+                    checklist["time_consistency"]["c_n_m_time_in_same_box"][0] = True
+
+        # Track
+        print_v("Thực hiện kiểm tra các Track")
+        if time_data.get('tkhd_c') and time_data.get('tkhd_m'):
+            for i, (c_time, m_time) in enumerate(zip(time_data['tkhd_c'], time_data['tkhd_m'])):
+                print_v(f"(Track) #{i+1}")
+                if compare_c_n_m(c_time, m_time):
+                    SCORE += 1
+                    checklist["time_consistency"]["c_n_m_time_in_same_box"][0] = True
+
+        # Media
+        print_v("Thực hiện kiểm tra các media")
+        if time_data.get('mdhd_c') and time_data.get('mdhd_m'):
+            for i, (c_time, m_time) in enumerate(zip(time_data['mdhd_c'], time_data['mdhd_m'])):
+                print_v(f"(Media) #{i+1}")
+                if compare_c_n_m(c_time, m_time):
+                    SCORE += 1
+                    checklist["time_consistency"]["c_n_m_time_in_same_box"][0] = True
+
+        # Thực hiện tách riêng và kiểm tra c_date
         all_creation_dates = time_data['mvhd_c'] + time_data['tkhd_c'] + time_data['mdhd_c']
-        all_modification_dates = time_data['mvhd_m'] + time_data['tkhd_m'] + time_data['mdhd_m']
 
         # Nếu không lấy được cái gì thì bỏ qua
-        if not all_creation_dates and not all_modification_dates:
-            print_v("Không tìm thấy trường CreateDate và ModificationDate nào trong metadata của exiftool.")
+        if not all_creation_dates:
+            print_v("Không tìm thấy các trường CreateDate trong metadata của exiftool.")
             return 0
 
         # Thưc hiện kiểm tra toàn bộ CreateDate
@@ -63,19 +98,6 @@ def check_exiftool_time(file_path: str, checklist: dict[str, list[bool, str] | d
                         print_v(f"-> Phát hiện mốc thời gian tạo bất thường ở {group}: {date}")
                         SCORE += 1
                         checklist["time_consistency"]["exiftool_time_discrepancy"][0] = True
-
-        # Làm tường tự như trên
-        if all_modification_dates:
-            most_common_date = max(set(all_modification_dates), key=all_creation_dates.count)
-            print_v(f"Mốc thời gian chỉnh sửa (ModificationDate) phổ biến nhất: {most_common_date}")
-
-            for group, dates in {'mvhd': time_data['mvhd_m'], 'tkhd': time_data['tkhd_m'], 'mdhd': time_data['mdhd_m']}.items():
-                for date in dates:
-                    if abs((date - most_common_date).total_seconds()) > THRESHOLD_SECONDS:
-                        print_v(f"=> Phát hiện mốc thời gian chỉnh sửa bất thường ở {group}: {date}")
-                        SCORE += 1
-                        checklist["time_consistency"]["exiftool_time_discrepancy"][0] = True
-
 
         return SCORE
     
@@ -165,8 +187,37 @@ def parse_output(metadata: dict[str, Any]) -> defaultdict[list[datetime]]:
                     elif 'MediaModifyDate' in key:
                         time_data['mdhd_m'].append(dt_obj)
         
-    
     return time_data
+
+
+def compare_c_n_m(c_time: datetime, m_time: datetime) -> bool:
+    """
+    1 bản khác của kiểm tra c_n_m
+
+    :param c_time: Creation time
+    :type c_time: datetime
+    :param m_time: Modification time
+    :type m_time: datetime
+    :return: Có chệnh lệch hay không
+    :rtype: bool
+    """
+    
+    try:
+        if (c_time - m_time).total_seconds() > 60:
+            print_v("Có dấu hiệu chỉnh sửa")
+            if c_time > m_time:
+                print_v("Có vẻ c_time > m_time!")
+            else:
+                print_v("c_time < m_time? Vô lý!!!")
+            print_v(f"Chênh lệch: {abs((c_time - m_time).total_seconds())}")
+            return True
+        else:
+            print_v("c_time sấp xỉ m_time, an toàn")
+            return False
+
+    except Exception:
+        print_exc()
+        return False
 
 
 def print_exiftool_time_metadata(metadata: dict[str, Any]) -> None:
@@ -209,5 +260,3 @@ def print_exiftool_time_metadata(metadata: dict[str, Any]) -> None:
                 
     except Exception:
         print_exc()
-
-
