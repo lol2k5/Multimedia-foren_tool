@@ -15,7 +15,7 @@ MASTER_CHECKLIST = {
         "moov_and_mdat_pos": [False, "Box moov nằm trước mdat, có dấu hiệu đóng gói lại."],
         "is_fragment": [False, "Có tồn tại box moof, phát hiện phân mảnh."],
         "lower_than_min_size": [False, "Có tồn tại box có độ lớn nhỏ hơn độ lớn nhỏ nhất được phép của nó."],
-        "weird_udta_size": [False, "Size udta không hợp lý, có nghi vấn."]
+        # "weird_udta_size": [False, "Size udta không hợp lý, có nghi vấn."]
     },
 
     "time_consistency": {
@@ -24,10 +24,10 @@ MASTER_CHECKLIST = {
         "cross_check_c_n_m": {
             "mvhd_and_tkhd": [False, "creation time giữa mvhd và tkhd có sự khác biệt, hoặc là có thay đổi ở mvhd, có dấu hiệu bị đóng gói lại."],
             "tkhd_and_mdhd": [False, "creation time giữa tkhd và mdhd có sự khác biệt, có dấu hiệu của công cụ chỉnh sửa nhanh."],
-            "mvhd_and_mdhd": [False, "creation time giữa mvhd và mdhd có sự khác biệt, thay đổi ở mdhd, hoặc là ở mvhd."]
+            "mvhd_and_mdhd": [False, "creation time giữa mvhd và mdhd có sự khác biệt, thay đổi ở mdhd, hoặc là ở mvhd."],
         },
         "duration_samples_and_mvhd": [False, "Có cách biệt về duration giữa mvhd và 1 hoặc nhiều duration sample, có dấu hiệu cắt xén ẩu (Truncated/Trimmed)"],
-        "exiftool_time_discrepancy": [False, "Phát hiện sự không nhất quán giữa các trường thời gian do exiftool trích xuất, có dấu hiệu chỉnh sửa."]
+        "exiftool_time_discrepancy": [False, "Phát hiện sự không nhất quán giữa các trường thời gian do exiftool trích xuất, có dấu hiệu chỉnh sửa."],
     },
 
     "software": {
@@ -39,8 +39,8 @@ MASTER_CHECKLIST = {
         "mvhd_timescale": [False, "Phát hiện bất thường ở trường Timescale trong hộp mvhd, rất có thể video đã bị render/mux bởi các công cụ chỉnh sửa."],
         "media_language": [False, "Có tồn tại trường media language."],
         "suspicious_fps": [False, "Nghi vấn bị chỉnh sửa fps."],
-        "i_frames_diff": [False, "Khoảng cách giữa các I frames là khá đều, có dấu hiện chỉnh sửa"],
-        "has_B_frames" : [False, "Phát hiện sự xuất hiện của B frame, có dấu hiệu chỉnh sửa"]
+        "i_frames_diff": [False, "Khoảng cách giữa các I frames vào khoảng nghi ngờ có dấu hiệu chỉnh sửa"],
+        "has_B_frames" : [False, "Phát hiện sự xuất hiện của B frame, có dấu hiệu chỉnh sửa"],
     }
 }
 
@@ -48,10 +48,10 @@ TIME_RELATED = {
     "MVHD_C_N_M_TIME": None,
     "TKHD_C_N_M_TIME": None,
     "MDHD_C_N_M_TIME": None,
-    "EXIFTOOL_METADATA": None
+    "EXIFTOOL_METADATA": None,
 }
 
 GOP_STUFF = {
     "streams": None,
-    "frames": None
+    "frames": None,
 }

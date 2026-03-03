@@ -60,23 +60,17 @@ def check_I_frames(I_frames_offset: list[float], checklist: dict[str, list[bool,
     try:
         num_of_I_frames = len(I_frames_offset)
         if num_of_I_frames > 1:
-            unique_diff = set()
 
             for i in range(num_of_I_frames - 1):
                 diff = I_frames_offset[i + 1] - I_frames_offset[i]
-                if diff < 0:
-                    print_v("")
 
-                unique_diff.add(diff)
-
-            print_v(f"Khoảng cách độc nhất giữa các I frames: {unique_diff}")
-            if len(unique_diff) > 1:
-                print_v("Khoảng cách giữa các I frames không đều, có vẻ an toàn")
-                return 0
-            else:
-                print_v("Khoảng cách giữa các I frames là khá đều, có dấu hiện chỉnh sửa")
-                checklist["software"]["i_frames_diff"][0] = True
-                return 1
+                if 5 <= abs(diff) <= 11:
+                    print_v("Phát hiện khoảng cách giữa 2 I frames vào khoảng 5 đến 11, có dấu hiệu chỉnh sửa")
+                    checklist["software"]["i_frames_diff"][0] = True
+                    return 1
+            
+            print_v("Khoảng cách giữa các I frames có vẻ an toàn")
+            return 1
         
         else:
             print_v("Chỉ có 1 frame I, vô lý?")

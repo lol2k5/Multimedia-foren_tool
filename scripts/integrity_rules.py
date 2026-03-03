@@ -25,7 +25,7 @@ def check_integrity(file_path: str, metadata: defaultdict[str, defaultdict | lis
         FINAL_SCORE += check_moov_and_mdat_offset(file_path, checklist)
         FINAL_SCORE += is_fragment(metadata, checklist)
         FINAL_SCORE += check_box_min_size(metadata, checklist)
-        FINAL_SCORE += check_udta_size(metadata, checklist)
+        # FINAL_SCORE += check_udta_size(metadata, checklist)
 
         return FINAL_SCORE
 
@@ -391,6 +391,7 @@ def check_udta_size(metadata: defaultdict[str, defaultdict | list | str | int], 
 def if_udta_in_right_size(size: int, checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
     """
     Thực hiện kiểm tra size cho udta
+    *Hiện tại bỏ, không dùng
 
     :param size: _description_
     :type size: int
