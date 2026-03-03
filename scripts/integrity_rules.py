@@ -25,6 +25,7 @@ def check_integrity(file_path: str, metadata: defaultdict[str, defaultdict | lis
         FINAL_SCORE += check_moov_and_mdat_offset(file_path, checklist)
         FINAL_SCORE += is_fragment(metadata, checklist)
         FINAL_SCORE += check_box_min_size(metadata, checklist)
+        FINAL_SCORE += check_udta_size(metadata, checklist)
 
         return FINAL_SCORE
 
@@ -353,6 +354,62 @@ def check_box_min_size(metadata: defaultdict[str, defaultdict | list | str | int
     
         return SCORE
     
+    except Exception:
+        print_exc()
+        return 0
+    
+
+def check_udta_size(metadata: defaultdict[str, defaultdict | list | str | int], checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
+    """
+    Check size các box udta
+    
+    :param metadata: Metadata lọc được qua hàm extract_mp4_metadata  
+    :type metadata: defaultdict[str, defaultdict | list | str | int]
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
+    :return: Số điểm nghi ngờ
+    :rtype: int
+    """
+
+    try:
+        SCORE = 0
+
+        if "udta" in metadata["moov"]:
+            SCORE += if_udta_in_right_size(metadata["moov"]["udta"]["size"], checklist)
+
+        for trak_box in metadata["moov"]["trak"]:
+            if "udta" in trak_box:
+                SCORE + if_udta_in_right_size(trak_box["udta"]["size"], checklist)
+
+        return SCORE
+
+    except Exception:
+        print_exc()
+        return 0
+
+
+def if_udta_in_right_size(size: int, checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]) -> int:
+    """
+    Thực hiện kiểm tra size cho udta
+
+    :param size: _description_
+    :type size: int
+    :param checklist: checklist hiện tại
+    :type checklist: dict[str, list[bool, str] | dict[str, list[bool, str]]]
+    :return: _description_
+    :rtype: int
+    """
+
+    try:
+        print_v(f"Độ lớn của box udta: {size}")
+        if 50 <= size <= 150:
+            print_v("Size udta hợp lý, an toàn")
+            return 0
+        else:
+            print("Size udta không hợp lý, có nghi vấn")
+            checklist["integrity"]["weird_udta_size"][0] = True
+            return 1
+        
     except Exception:
         print_exc()
         return 0

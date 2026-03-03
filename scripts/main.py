@@ -7,9 +7,14 @@ from software_rules import check_software_tool
 from exiftool_time import check_exiftool_time, print_exiftool_time_metadata
 from rules_checklist import MASTER_CHECKLIST, TIME_RELATED
 from traceback import print_exc
+from dotenv import load_dotenv
 
+
+# Tải vào biến môi trường thông qua file .env
+load_dotenv()
 # Khai báo trước tránh bị lỗi
 environ["VERBOSE"] = ""
+
 
 @command()
 @argument('file_path', type=Path(exists=True, dir_okay=False, readable=True))

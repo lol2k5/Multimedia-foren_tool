@@ -14,7 +14,8 @@ MASTER_CHECKLIST = {
 
         "moov_and_mdat_pos": [False, "Box moov nằm trước mdat, có dấu hiệu đóng gói lại."],
         "is_fragment": [False, "Có tồn tại box moof, phát hiện phân mảnh."],
-        "lower_than_min_size": [False, "Có tồn tại box có độ lớn nhỏ hơn độ lớn nhỏ nhất được phép của nó."]
+        "lower_than_min_size": [False, "Có tồn tại box có độ lớn nhỏ hơn độ lớn nhỏ nhất được phép của nó."],
+        "weird_udta_size": [False, "Size udta không hợp lý, có nghi vấn."]
     },
 
     "time_consistency": {

@@ -217,7 +217,7 @@ def compare_c_n_m_in_the_same_box(c_n_m: tuple[datetime], checklist: dict[str, l
         # c_n_m[1] là m_time
         SCORE = 0
 
-        if (c_n_m[0] - c_n_m[1]).total_seconds() > 60:
+        if abs((c_n_m[0] - c_n_m[1]).total_seconds()) > 60:
             print_v("Có dấu hiệu chỉnh sửa")
             if c_n_m[0] > c_n_m[1]:
                 print_v("Có vẻ c_time > m_time!")
@@ -225,7 +225,7 @@ def compare_c_n_m_in_the_same_box(c_n_m: tuple[datetime], checklist: dict[str, l
             else:
                 print_v("c_time < m_time? Vô lý!!!")
                 SCORE += 1
-            print_v(f"Chênh lệch: {(c_n_m[0] - c_n_m[1]).total_seconds()}")
+            print_v(f"Chênh lệch: {abs((c_n_m[0] - c_n_m[1]).total_seconds())}")
             checklist["time_consistency"]["c_n_m_time_in_same_box"][0] = True
         else:
             print_v("c_time sấp xỉ m_time, an toàn")
@@ -277,14 +277,14 @@ def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: default
         trak_type = "vide"
         if has_many_vide:
             for vide_tkhd_time in tkhd_c_n_m_time[trak_type]:
-                if (mvhd_c_n_m_time[0] - vide_tkhd_time[0]).total_seconds() > THRESHOLD:
+                if abs((mvhd_c_n_m_time[0] - vide_tkhd_time[0]).total_seconds()) > THRESHOLD:
                     print_v("1 trong các vide tkhd có nghi vấn bị sửa đổi, hoặc là có thay đổi ở mvhd, có dấu hiệu bị đóng gói lại")
                     SCORE += 1
                     checklist["time_consistency"]["cross_check_c_n_m"]["mvhd_and_tkhd"][0] = True
                 else:
                     print_v("An toàn")
         elif tkhd_c_n_m_time[trak_type] != None:
-            if (mvhd_c_n_m_time[0] - tkhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
+            if abs((mvhd_c_n_m_time[0] - tkhd_c_n_m_time[trak_type][0]).total_seconds()) > THRESHOLD:
                 print_v("Vide tkhd có nghi vấn bị sửa đổi, hoặc là có thay đổi ở mvhd, có dấu hiệu bị đóng gói lại")
                 SCORE += 1
                 checklist["time_consistency"]["cross_check_c_n_m"]["mvhd_and_tkhd"][0] = True
@@ -294,14 +294,14 @@ def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: default
         trak_type = "soun"
         if has_many_soun:
             for soun_tkhd_time in tkhd_c_n_m_time[trak_type]:
-                if (mvhd_c_n_m_time[0] - soun_tkhd_time[0]).total_seconds() > THRESHOLD:
+                if abs((mvhd_c_n_m_time[0] - soun_tkhd_time[0]).total_seconds()) > THRESHOLD:
                     print_v("1 trong các soun tkhd có nghi vấn bị sửa đổi, hoặc là có thay đổi ở mvhd, có dấu hiệu bị đóng gói lại")
                     SCORE += 1
                     checklist["time_consistency"]["cross_check_c_n_m"]["mvhd_and_tkhd"][0] = True
                 else:
                     print_v("An toàn")
         elif tkhd_c_n_m_time[trak_type] != None:
-            if (mvhd_c_n_m_time[0] - tkhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
+            if abs((mvhd_c_n_m_time[0] - tkhd_c_n_m_time[trak_type][0]).total_seconds()) > THRESHOLD:
                 print_v("Soun tkhd có nghi vấn bị sửa đổi, hoặc là có thay đổi ở mvhd, có dấu hiệu bị đóng gói lại")
                 SCORE += 1
                 checklist["time_consistency"]["cross_check_c_n_m"]["mvhd_and_tkhd"][0] = True
@@ -322,14 +322,14 @@ def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: default
         trak_type = "vide"
         if has_many_vide:
             for vide_tkhd_time, vide_mdhd_time in zip(tkhd_c_n_m_time[trak_type], mdhd_c_n_m_time[trak_type]):
-                if (vide_tkhd_time[0] - vide_mdhd_time[0]).total_seconds() > THRESHOLD:
+                if abs((vide_tkhd_time[0] - vide_mdhd_time[0]).total_seconds()) > THRESHOLD:
                     print_v("Có dấu hiệu của công cụ chỉnh sửa nhanh")
                     SCORE += 1
                     checklist["time_consistency"]["cross_check_c_n_m"]["tkhd_and_mdhd"][0] = True
                 else:
                     print_v("An toàn")
         elif tkhd_c_n_m_time[trak_type] != None and mdhd_c_n_m_time[trak_type] != None:
-            if (tkhd_c_n_m_time[trak_type][0] - mdhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
+            if abs((tkhd_c_n_m_time[trak_type][0] - mdhd_c_n_m_time[trak_type][0]).total_seconds()) > THRESHOLD:
                 print_v("Có dấu hiệu của công cụ chỉnh sửa nhanh")
                 SCORE += 1
                 checklist["time_consistency"]["cross_check_c_n_m"]["tkhd_and_mdhd"][0] = True
@@ -339,14 +339,14 @@ def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: default
         trak_type = "soun"
         if has_many_soun:
             for soun_tkhd_time, soun_mdhd_time in zip(tkhd_c_n_m_time[trak_type], mdhd_c_n_m_time[trak_type]):
-                if (soun_tkhd_time[0] - soun_mdhd_time[0]).total_seconds() > THRESHOLD:
+                if abs((soun_tkhd_time[0] - soun_mdhd_time[0]).total_seconds()) > THRESHOLD:
                     print_v("Có dấu hiệu của công cụ chỉnh sửa nhanh")
                     SCORE += 1
                     checklist["time_consistency"]["cross_check_c_n_m"]["tkhd_and_mdhd"][0] = True
                 else:
                     print_v("An toàn")
         elif tkhd_c_n_m_time[trak_type] != None and mdhd_c_n_m_time[trak_type] != None:
-            if (tkhd_c_n_m_time[trak_type][0] - mdhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
+            if abs((tkhd_c_n_m_time[trak_type][0] - mdhd_c_n_m_time[trak_type][0]).total_seconds()) > THRESHOLD:
                 print_v("Có dấu hiệu của công cụ chỉnh sửa nhanh")
                 SCORE += 1
                 checklist["time_consistency"]["cross_check_c_n_m"]["tkhd_and_mdhd"][0] = True
@@ -365,14 +365,14 @@ def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: default
         trak_type = "vide"
         if has_many_vide:
             for vide_mdhd_time in mdhd_c_n_m_time[trak_type]:
-                if (mvhd_c_n_m_time[0] - vide_mdhd_time[0]).total_seconds() > THRESHOLD:
+                if abs((mvhd_c_n_m_time[0] - vide_mdhd_time[0]).total_seconds()) > THRESHOLD:
                     print_v("1 trong các vide mdhd có nghi vấn bị sửa đổi, hoặc là có thay đổi ở mvhd")
                     SCORE += 1
                     checklist["time_consistency"]["cross_check_c_n_m"]["mvhd_and_mdhd"][0] = True
                 else:
                     print_v("An toàn")
         elif mdhd_c_n_m_time[trak_type] != None:
-            if (mvhd_c_n_m_time[0] - mdhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
+            if abs((mvhd_c_n_m_time[0] - mdhd_c_n_m_time[trak_type][0]).total_seconds()) > THRESHOLD:
                 print_v("Vide mdhd có nghi vấn bị sửa đổi, hoặc là có thay đổi ở mvhd")
                 SCORE += 1
                 checklist["time_consistency"]["cross_check_c_n_m"]["mvhd_and_mdhd"][0] = True
@@ -382,14 +382,14 @@ def cross_check_c_n_m(mvhd_c_n_m_time: tuple[datetime], tkhd_c_n_m_time: default
         trak_type = "soun"
         if has_many_soun:
             for soun_mdhd_time in mdhd_c_n_m_time[trak_type]:
-                if (mvhd_c_n_m_time[0] - soun_mdhd_time[0]).total_seconds() > THRESHOLD:
+                if abs((mvhd_c_n_m_time[0] - soun_mdhd_time[0]).total_seconds()) > THRESHOLD:
                     print_v("1 trong các soun mdhd có nghi vấn bị sửa đổi")
                     SCORE += 1
                     checklist["time_consistency"]["cross_check_c_n_m"]["mvhd_and_mdhd"][0] = True
                 else:
                     print_v("An toàn")
         elif mdhd_c_n_m_time[trak_type] != None:
-            if (mvhd_c_n_m_time[0] - mdhd_c_n_m_time[trak_type][0]).total_seconds() > THRESHOLD:
+            if abs((mvhd_c_n_m_time[0] - mdhd_c_n_m_time[trak_type][0]).total_seconds()) > THRESHOLD:
                 print_v("Soun mdhd có nghi vấn bị sửa đổi")
                 SCORE += 1
                 checklist["time_consistency"]["cross_check_c_n_m"]["mvhd_and_mdhd"][0] = True

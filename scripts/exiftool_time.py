@@ -1,4 +1,4 @@
-from misc import print_v
+from misc import print_v, extract_time_by_exiftool
 from traceback import print_exc
 from subprocess import run
 from os import environ, path
@@ -104,49 +104,6 @@ def check_exiftool_time(file_path: str, checklist: dict[str, list[bool, str] | d
     except Exception:
         print_exc()
         return 0
-
-
-def extract_time_by_exiftool(file_path: str) -> dict[str, Any] | None:
-    """
-    Lấy metadata liên quan đến thời gian sử dụng exiftool vì công cụ
-    có động đến các metadata trong hộp XMP nên sẽ cần thiết trong công
-    cuộc kiểm tra
-
-    :param file_path: Đường dẫn đến file
-    :type file_path: str
-    :return: metadata được trả về
-    :rtype: dict[str, Any]
-    """
-
-    exiftool = environ.get("EXIFTOOL_PATH", r"exiftool\exiftool.exe")
-    if not path.exists(exiftool):
-        print("Không tìm thấy đường dẫn của exiftool")
-        return None
-    
-    try:
-        # Trường hợp đặc biệt, có vể công cụ exiftool đã thực hiện ghi đè lên
-        # file 1 hộp XMP nên trường thời gian lấy được là từ hộp này, trong khi
-        # phần thời gian chính gốc lại không bị chỉnh sửa, nên giờ phải từ lấy nó
-        # ra để kiểm tra.
-        command = [exiftool, "-a", "-G1", "-s", "-time:all", "-json", file_path]
-        result = run(
-            command,
-            capture_output=True,
-            text=True,
-            encoding='utf-8',
-            errors='replace'
-        )
-
-        if result.returncode == 0:
-            metadata = loads(result.stdout)[0]
-            return metadata
-        else:
-            print("Lỗi trong khi chạy tool")
-            return None
-        
-    except Exception:
-        print_exc()
-        return None
 
 
 def parse_output(metadata: dict[str, Any]) -> defaultdict[list[datetime]]:

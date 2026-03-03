@@ -691,6 +691,49 @@ def print_only_true_rules(checklist: dict[str, list[bool, str] | dict[str, list[
         print_exc()
 
 
+def extract_time_by_exiftool(file_path: str) -> dict[str, Any] | None:
+    """
+    Lấy metadata liên quan đến thời gian sử dụng exiftool vì công cụ
+    có động đến các metadata trong hộp XMP nên sẽ cần thiết trong công
+    cuộc kiểm tra
+
+    :param file_path: Đường dẫn đến file
+    :type file_path: str
+    :return: metadata được trả về
+    :rtype: dict[str, Any]
+    """
+
+    exiftool = environ.get("EXIFTOOL_PATH", r"exiftool\exiftool.exe")
+    if not path.exists(exiftool):
+        print("Không tìm thấy đường dẫn của exiftool")
+        return None
+    
+    try:
+        # Trường hợp đặc biệt, có vể công cụ exiftool đã thực hiện ghi đè lên
+        # file 1 hộp XMP nên trường thời gian lấy được là từ hộp này, trong khi
+        # phần thời gian chính gốc lại không bị chỉnh sửa, nên giờ phải từ lấy nó
+        # ra để kiểm tra.
+        command = [exiftool, "-a", "-G1", "-s", "-time:all", "-json", file_path]
+        result = run(
+            command,
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            errors='replace'
+        )
+
+        if result.returncode == 0:
+            metadata = loads(result.stdout)[0]
+            return metadata
+        else:
+            print("Lỗi trong khi chạy tool")
+            return None
+        
+    except Exception:
+        print_exc()
+        return None
+
+
 def print_v(string: str) -> None:
     """
     Hàm chỉ thực hiện in nếu có verbose
@@ -701,3 +744,104 @@ def print_v(string: str) -> None:
 
     if environ["VERBOSE"]:
         print(string)
+
+
+def extract_metadata_using_ffprobe(file_path: str) -> dict[str, dict[str, Any]] | None:
+    """
+    Lấy metadata qua ffprobe, chủ yếu là lấy các Video frame và bitrate
+
+
+    :param file_path: Đường dẫn đến file
+    :type file_path: str
+    :return: metadata được trả về
+    :rtype: dict[str, dict[str, Any]]
+    """
+
+    ffprobe = environ.get("EXIFTOOL_PATH", r"ffmpeg_essentials_build\bin\ffprobe.exe")
+    if not path.exists(ffprobe):
+        print("Không tìm thấy đường dẫn của ffprobe")
+        return None
+    
+    try:
+        # Lấy bitrate
+        command_1 = [ffprobe, 
+                     "-v", "error", 
+                     "-show_entries", "stream=codec_type,bit_rate", 
+                     "-of", "json", 
+                     file_path]
+        
+        # Lấy Video Frame
+        command_2 = [ffprobe, 
+                     "-v", "error", 
+                     "-select_streams", "v", 
+                     "-show_entries", "frame=pict_type,pkt_pts_time,best_effort_timestamp_time", 
+                     "-of", "json", 
+                     file_path]
+        
+        bitrate_result = run(
+            command_1,
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            errors='replace'
+        )
+
+        vframe_result = run(
+            command_2,
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            errors='replace'
+        )
+
+        if bitrate_result.returncode == 0 and vframe_result.returncode == 0:
+            metadata = {
+                "streams": loads(bitrate_result)["streams"],
+                "frames": loads(vframe_result)["frames"]
+            }
+            format_ffprobe_output(metadata)
+
+            return metadata
+        
+        else:
+            print("Lỗi trong khi chạy tool")
+            return None
+        
+    except Exception:
+        print_exc()
+        return None
+    
+
+def format_ffprobe_output(output: dict[str, dict[str, Any]]) -> dict | None:
+    """
+    Format đầu ra thành dạng từ điển
+    
+    :param output: Metadata ở dạng json
+    :type output: dict[str, dict[str, Any]]
+    :return: Metadata được phân loại thành từ điển
+    :rtype: defaultdict[str, defaultdict | list | str | int] | None
+    """
+
+    try:
+        new_streams = defaultdict(list)
+        new_frames = defaultdict(list)
+
+        for stream in output["streams"]:
+            new_streams[stream["codec_type"]].append(stream["bit_rate"])
+
+        output["streams"] = new_streams
+
+        for frame in output["frames"]:
+            if frame["pict_type"] == "I":
+                new_frames["I"].append(frame["best_effort_timestamp_time"])
+            elif frame["pict_type"] == "B":
+                new_frames["has_B"] == "True"
+        
+        if "has_B" not in new_frames:
+            new_frames["has_B"] = False
+
+        output["frames"] = new_frames
+            
+    except Exception:
+        print_exc()
+        return None
