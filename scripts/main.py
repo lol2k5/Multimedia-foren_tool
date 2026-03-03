@@ -5,7 +5,8 @@ from integrity_rules import check_integrity, md5_check, sha1_check, sha256_check
 from time_consistency_rules import check_time_consistency, print_time_metadata
 from software_rules import check_software_tool
 from exiftool_time import check_exiftool_time, print_exiftool_time_metadata
-from rules_checklist import MASTER_CHECKLIST, TIME_RELATED
+from gop_related import check_gop, print_I_frames_offset, print_bitrate
+from rules_checklist import MASTER_CHECKLIST, TIME_RELATED, GOP_STUFF
 from traceback import print_exc
 from dotenv import load_dotenv
 
@@ -18,10 +19,11 @@ environ["VERBOSE"] = ""
 
 @command()
 @argument('file_path', type=Path(exists=True, dir_okay=False, readable=True))
-@option('--hash', '-h', 'show_hash', is_flag=True, help='In mã băm (MD5, SHA1, SHA256) của file.')
-@option('--time', '-t', 'show_time', is_flag=True, help='In chi tiết các trường thời gian trích xuất được.')
-@option('--verbose', '-v', 'verbose', is_flag=True, help='In verbose')
-def main(file_path: str, show_hash: bool, show_time: bool, verbose: bool) -> None:
+@option('--hash', '-h', 'show_hash', is_flag=True, help="In mã băm (MD5, SHA1, SHA256) của file.")
+@option('--time', '-t', 'show_time', is_flag=True, help="In chi tiết các trường thời gian trích xuất được.")
+@option('--gop', '-g', 'show_gop', is_flag=True, help="In bitrate và offset thời gian của các I frame.")
+@option('--verbose', '-v', 'verbose', is_flag=True, help="In verbose")
+def main(file_path: str, show_hash: bool, show_time: bool, show_gop: bool, verbose: bool) -> None:
     """
     Thực hiện giám định file video MP4 để tìm kiếm dấu hiệu chỉnh sửa.
 
@@ -47,6 +49,7 @@ def main(file_path: str, show_hash: bool, show_time: bool, verbose: bool) -> Non
         NUM_OF_RULES += check_time_consistency(metadata, MASTER_CHECKLIST, TIME_RELATED)
         NUM_OF_RULES += check_software_tool(exiftool_metadata, MASTER_CHECKLIST)
         NUM_OF_RULES += check_exiftool_time(file_path, MASTER_CHECKLIST, TIME_RELATED)
+        NUM_OF_RULES += check_gop(file_path, MASTER_CHECKLIST, GOP_STUFF)
 
 
         print("\n\nKẾT QUẢ:")
@@ -58,16 +61,23 @@ def main(file_path: str, show_hash: bool, show_time: bool, verbose: bool) -> Non
             print("SHA256 hash:", sha256_check(file_path))
 
         # In thời gian nếu có cờ -t
-        if show_time and not MASTER_CHECKLIST["time_consistency"]["no_time"][0]:
-            print("\n\nChi tiết các trường thời gian:")
-            if TIME_RELATED.get("MVHD_C_N_M_TIME"):
-                print("Thời gian lấy được qua phân tích trực tiếp file:")
-                print_time_metadata(TIME_RELATED["MVHD_C_N_M_TIME"], TIME_RELATED["TKHD_C_N_M_TIME"], TIME_RELATED["MDHD_C_N_M_TIME"])
-            if TIME_RELATED.get("EXIFTOOL_METADATA"):
-                print_exiftool_time_metadata(TIME_RELATED["EXIFTOOL_METADATA"])
-        elif MASTER_CHECKLIST["time_consistency"]["no_time"][0]:
-            print("\n\nKhông thể in ra trường thời gian do không trích xuất được.")
+        if show_time: 
+            if not MASTER_CHECKLIST["time_consistency"]["no_time"][0]:
+                print("\n\nChi tiết các trường thời gian:")
+                if TIME_RELATED.get("MVHD_C_N_M_TIME"):
+                    print("Thời gian lấy được qua phân tích trực tiếp file:")
+                    print_time_metadata(TIME_RELATED["MVHD_C_N_M_TIME"], TIME_RELATED["TKHD_C_N_M_TIME"], TIME_RELATED["MDHD_C_N_M_TIME"])
+                if TIME_RELATED.get("EXIFTOOL_METADATA"):
+                    print_exiftool_time_metadata(TIME_RELATED["EXIFTOOL_METADATA"])
+            else:
+                print("\n\nKhông thể in ra trường thời gian do không trích xuất được.")
         
+        # 
+        if show_gop:
+            print("\n")
+            print_bitrate(GOP_STUFF["streams"])
+            print_I_frames_offset(GOP_STUFF["frames"]["I"])
+
         # Luôn luôn in luật
         print(f"\n\nSố lần vi phạm luật: {NUM_OF_RULES}")
         print("Danh sách các loại luật vi phạm:")

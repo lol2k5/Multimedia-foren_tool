@@ -746,7 +746,7 @@ def print_v(string: str) -> None:
         print(string)
 
 
-def extract_metadata_using_ffprobe(file_path: str) -> dict[str, dict[str, Any]] | None:
+def extract_metadata_using_ffprobe(file_path: str) -> dict[str, defaultdict[str, Any]] | None:
     """
     Lấy metadata qua ffprobe, chủ yếu là lấy các Video frame và bitrate
 
@@ -757,7 +757,7 @@ def extract_metadata_using_ffprobe(file_path: str) -> dict[str, dict[str, Any]] 
     :rtype: dict[str, dict[str, Any]]
     """
 
-    ffprobe = environ.get("EXIFTOOL_PATH", r"ffmpeg_essentials_build\bin\ffprobe.exe")
+    ffprobe = environ.get("FFPROBE_PATH", r"ffmpeg_essentials_build\bin\ffprobe.exe")
     if not path.exists(ffprobe):
         print("Không tìm thấy đường dẫn của ffprobe")
         return None
@@ -796,8 +796,8 @@ def extract_metadata_using_ffprobe(file_path: str) -> dict[str, dict[str, Any]] 
 
         if bitrate_result.returncode == 0 and vframe_result.returncode == 0:
             metadata = {
-                "streams": loads(bitrate_result)["streams"],
-                "frames": loads(vframe_result)["frames"]
+                "streams": loads(bitrate_result.stdout)["streams"],
+                "frames": loads(vframe_result.stdout)["frames"]
             }
             format_ffprobe_output(metadata)
 
@@ -812,28 +812,31 @@ def extract_metadata_using_ffprobe(file_path: str) -> dict[str, dict[str, Any]] 
         return None
     
 
-def format_ffprobe_output(output: dict[str, dict[str, Any]]) -> dict | None:
+def format_ffprobe_output(output: dict[str, dict[str, Any]]) -> None:
     """
-    Format đầu ra thành dạng từ điển
+    Format đầu ra thành dạng dễ truy xuất hơn
     
     :param output: Metadata ở dạng json
     :type output: dict[str, dict[str, Any]]
-    :return: Metadata được phân loại thành từ điển
-    :rtype: defaultdict[str, defaultdict | list | str | int] | None
     """
 
     try:
         new_streams = defaultdict(list)
         new_frames = defaultdict(list)
 
+        # Với bitrate, xét trường hợp có thể có nhiều trak
+        # nên để cho đơn gian, ta lưu thành dạng 1 list cho
+        # mỗi loại
         for stream in output["streams"]:
-            new_streams[stream["codec_type"]].append(stream["bit_rate"])
+            new_streams[stream["codec_type"]].append(float(stream["bit_rate"]))
 
         output["streams"] = new_streams
 
+        # Với frame, chỉ lọc lấy I và B, B thì chỉ kiểm tra
+        # xem là có tồn tại hay không
         for frame in output["frames"]:
             if frame["pict_type"] == "I":
-                new_frames["I"].append(frame["best_effort_timestamp_time"])
+                new_frames["I"].append(float(frame["best_effort_timestamp_time"]))
             elif frame["pict_type"] == "B":
                 new_frames["has_B"] == "True"
         
