@@ -40,7 +40,6 @@ MASTER_CHECKLIST = {
         "media_language": [False, "Có tồn tại trường media language."],
         "suspicious_fps": [False, "Nghi vấn bị chỉnh sửa fps."],
         "i_frames_diff": [False, "Khoảng cách giữa các I frames vào khoảng nghi ngờ có dấu hiệu chỉnh sửa"],
-        "has_B_frames" : [False, "Phát hiện sự xuất hiện của B frame, có dấu hiệu chỉnh sửa"],
     }
 }
 

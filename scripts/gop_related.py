@@ -32,9 +32,6 @@ def check_gop(file_path: str, checklist: dict[str, list[bool, str] | dict[str, l
         var["frames"] = ffprobe_metadata["frames"]
 
         SCORE += check_I_frames(ffprobe_metadata["frames"]["I"], checklist)
-        if ffprobe_metadata["frames"]["has_B"]:
-            print_v("Có B frame")
-            SCORE += 1
 
         return SCORE
 
