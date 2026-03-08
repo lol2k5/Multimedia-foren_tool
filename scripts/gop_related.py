@@ -69,9 +69,10 @@ def check_I_frames(I_frames_offset: list[float], checklist: dict[str, list[bool,
             print_v("Khoảng cách giữa các I frames có vẻ an toàn")
             return 0
         
-        else:
+        elif num_of_I_frames == 1:
             print_v("Chỉ có 1 frame I, vô lý?")
-            return 0
+        
+        return 0
 
     except Exception:
         print_exc
